@@ -68,6 +68,11 @@ const duration = computed(() => {
   return '';
 });
 
+const collaboratorLabel = computed(() => {
+  if (props.trip.my_role === 'EDITOR') return 'Cộng tác viên';
+  if (props.trip.my_role === 'VIEWER') return 'Người xem';
+  return '';
+});
 const members = computed(() => props.trip.members_count ?? props.trip.members);
 
 const onViewDetail = () => {
@@ -114,7 +119,7 @@ const onDelete = () => {
       <div class="tags">
         <span v-if="trip.status" class="tag blue">{{ trip.status }}</span>
         <span v-if="trip.secondary" class="tag" :class="{ saved: trip.secondary === 'Đã lưu', invited: trip.secondary === 'Được mời', owned: trip.secondary === 'Của tôi' }">
-          {{ trip.secondary }}
+          {{ trip.secondary === 'Được mời' ? collaboratorLabel || trip.secondary : trip.secondary }}
         </span>
       </div>
       <button class="detail-button" type="button" @click="onViewDetail">Xem chi tiết</button>

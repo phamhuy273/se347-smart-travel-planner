@@ -9,10 +9,10 @@ const props = defineProps<{ tripId: string }>();
 const activity = useActivityStore();
 const categories = [
   { id: 'CLOTHING', name: 'Quần áo', icon: Shirt },
-  { id: 'PERSONAL', name: 'Đồ cá nhân', icon: UserRound },
+  { id: 'PERSONAL', name: 'Đồ dùng cá nhân', icon: UserRound },
   { id: 'ELECTRONICS', name: 'Thiết bị điện tử', icon: Plug },
-  { id: 'MEDICAL', name: 'Y tế', icon: BriefcaseMedical },
-  { id: 'DOCUMENTS', name: 'Giấy tờ', icon: FileText },
+  { id: 'MEDICAL', name: 'Thuốc men và y tế', icon: BriefcaseMedical },
+  { id: 'DOCUMENTS', name: 'Giấy tờ và tiền mặt', icon: FileText },
 ] as const;
 
 const items = ref<ChecklistItem[]>([]);

@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { CalendarDays, Pencil, X } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { CalendarDays, ImagePlus, Pencil, X } from 'lucide-vue-next';
 import type { Trip } from '@/types/trip';
 import { getTripDayCount } from '@/utils/trip-date';
-import { updateTrip } from '@/services/trip.service';
+import { updateTrip, uploadImage } from '@/services/trip.service';
 import { apiErrorMessage } from '@/services/api-error';
+import { imageInputHint, imageInputTypes, isSupportedImage } from '@/utils/image-input';
 
 const props = defineProps<{ trip: Trip }>();
 const emit = defineEmits<{ close: []; updated: [trip: Trip] }>();
 const dialog = ref<HTMLDialogElement>();
 const saving = ref(false);
 const error = ref('');
+const coverInput = ref<HTMLInputElement>();
+const coverFile = ref<File>();
+const localCover = ref('');
+const uploadedCover = ref('');
+const coverPreview = computed(() => localCover.value || props.trip.cover_image_url);
 const form = reactive({
   title: props.trip.title,
   description: props.trip.description || '',
@@ -19,6 +25,30 @@ const form = reactive({
 });
 
 onMounted(() => dialog.value?.showModal());
+onBeforeUnmount(clearCoverSelection);
+
+function clearCoverSelection() {
+  if (localCover.value) URL.revokeObjectURL(localCover.value);
+  coverFile.value = undefined;
+  localCover.value = '';
+  uploadedCover.value = '';
+}
+
+function selectCover(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  if (!isSupportedImage(file)) {
+    error.value = 'Vui lòng chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.';
+    return;
+  }
+
+  error.value = '';
+  clearCoverSelection();
+  coverFile.value = file;
+  localCover.value = URL.createObjectURL(file);
+}
 
 function close() {
   if (!saving.value) emit('close');
@@ -35,10 +65,15 @@ async function save() {
 
   saving.value = true;
   try {
+    if (coverFile.value && !uploadedCover.value) {
+      uploadedCover.value = await uploadImage(coverFile.value);
+      if (!uploadedCover.value) throw new Error('Không nhận được đường dẫn ảnh bìa.');
+    }
     const response = await updateTrip(props.trip.id, {
       ...form,
       title: form.title.trim(),
       description: form.description.trim(),
+      ...(uploadedCover.value ? { cover_image_url: uploadedCover.value } : {}),
     });
     emit('updated', response.data);
   } catch (cause) {
@@ -69,6 +104,20 @@ async function save() {
               <label><span class="flex items-center gap-1.5"><CalendarDays :size="15" /> Ngày đi</span><input v-model="form.start_date" type="date" required /></label>
               <label><span class="flex items-center gap-1.5"><CalendarDays :size="15" /> Ngày về</span><input v-model="form.end_date" type="date" :min="form.start_date" required /></label>
             </div>
+            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <div class="grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-teal-50 text-teal-700">
+                <img v-if="coverPreview" :src="coverPreview" alt="Ảnh bìa xem trước" class="h-full w-full object-cover" />
+                <ImagePlus v-else :size="20" aria-hidden="true" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <input ref="coverInput" type="file" :accept="imageInputTypes" hidden @change="selectCover" />
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <button type="button" class="rounded-md text-sm font-bold text-teal-800 hover:underline" @click="coverInput?.click()">Đổi ảnh bìa</button>
+                  <button v-if="coverFile" type="button" class="rounded-md text-xs font-semibold text-slate-600 hover:underline" @click="clearCoverSelection">Bỏ ảnh mới</button>
+                </div>
+                <p class="mt-1 break-words text-xs text-slate-500">{{ coverFile?.name || imageInputHint }}</p>
+              </div>
+            </div>
           </fieldset>
           <p v-if="error" role="alert" class="mt-3 text-sm text-rose-700">{{ error }}</p>
           <footer class="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
@@ -90,7 +139,7 @@ async function save() {
 }
 .edit-dialog::backdrop { background: rgb(15 23 42 / 56%); backdrop-filter: blur(3px); }
 label { @apply block text-sm font-semibold text-slate-700; }
-input, textarea {
+input:not([type="file"]), textarea {
   @apply mt-1.5 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100;
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -51,7 +51,7 @@ async function fetchTrips() {
           try {
             const { data: details } = await getTripById(trip.id!);
             return details.my_role === 'VIEWER' || details.my_role === 'EDITOR'
-              ? { ...trip, members_count: details.members_count ?? trip.members_count }
+              ? { ...trip, my_role: details.my_role, members_count: details.members_count ?? trip.members_count }
               : null;
           } catch (cause) {
             const status = (cause as { statusCode?: number })?.statusCode;
@@ -62,6 +62,8 @@ async function fetchTrips() {
         invited.push(...batch.filter((trip) => trip !== null));
       }
       trips = invited;
+    } else if (tab.id === 'saved') {
+      trips = trips.filter((trip) => trip.visibility === 'PUBLIC');
     }
     if (id !== requestId || userId !== auth.user?.id) return;
     tripList.value = trips.map((trip) => ({

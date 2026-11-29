@@ -5,6 +5,7 @@ import { useAuthStore, type UserInfo } from '@/stores/auth.store';
 import { getProfile, updateProfile, changePassword } from '@/services/profile.service';
 import { uploadImage } from '@/services/trip.service';
 import { apiErrorMessage } from '@/services/api-error';
+import { imageInputHint, imageInputTypes, isSupportedImage } from '@/utils/image-input';
 
 const auth = useAuthStore();
 const fileInput = ref<HTMLInputElement>();
@@ -67,7 +68,7 @@ async function saveAvatar(event: Event) {
   const file = input.files?.[0];
   input.value = '';
   if (!file || pending.value) return;
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+  if (!isSupportedImage(file)) {
     profileResult.value = { text: 'Vui lòng chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.', error: true };
     return;
   }
@@ -131,11 +132,11 @@ async function savePassword() {
               <span v-else>{{ auth.displayName.trim().slice(0, 1).toUpperCase() }}</span>
             </div>
             <div>
-              <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="saveAvatar" />
+              <input ref="fileInput" type="file" :accept="imageInputTypes" hidden @change="saveAvatar" />
               <button type="button" class="inline-flex items-center gap-2 rounded-xl bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-100" @click="fileInput?.click()">
                 <Camera :size="15" /> {{ pending === 'avatar' ? 'Đang tải ảnh…' : 'Đổi ảnh đại diện' }}
               </button>
-              <p class="mt-1 text-xs text-slate-500">JPG, PNG hoặc WebP · Tối đa 5 MB</p>
+              <p class="mt-1 text-xs text-slate-500">{{ imageInputHint }}</p>
             </div>
           </div>
           <label>Họ và tên<input v-model.trim="profile.name" autocomplete="name" required maxlength="100" /></label>
