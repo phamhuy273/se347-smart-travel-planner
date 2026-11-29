@@ -49,6 +49,11 @@ const routes: Array<RouteRecordRaw> = [
         name: 'MyTrips',
         component: () => import('@/views/trips/MyTripsView.vue'),
       },
+      {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/ProfileView.vue'),
+      },
     ],
   },
 
