@@ -7,6 +7,9 @@ export interface Trip {
   location?: string;
   destination?: string;
   author?: string;
+  owner_id?: string;
+  my_role?: 'OWNER' | 'EDITOR' | 'VIEWER' | null;
+  members_count?: number;
   owner?: {
     id: string;
     full_name?: string;
@@ -15,7 +18,7 @@ export interface Trip {
   image?: string;
   cover_image_url?: string;
   status?: string;
-  secondary?: 'Của tôi' | 'Đã lưu';
+  secondary?: 'Của tôi' | 'Được mời' | 'Đã lưu';
   start_date?: string;
   end_date?: string;
   description?: string;

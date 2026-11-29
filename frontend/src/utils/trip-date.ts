@@ -20,3 +20,10 @@ export function getTripDays(startDate: string, endDate: string) {
   }
   return days;
 }
+export function getTripDayCount(startDate: string, endDate: string) {
+  const start = Date.parse(startDate.slice(0, 10));
+  const end = Date.parse(endDate.slice(0, 10));
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start
+    ? (end - start) / 86_400_000 + 1
+    : 0;
+}

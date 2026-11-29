@@ -31,12 +31,12 @@ export const uploadImage = async (file: File): Promise<string> => {
   return response?.data?.url || response?.url || '';
 };
 
-export const getTrips = (params?: { tab?: string; search?: string }) =>
-  apiClient.get('/trips', { params });
+export const getTrips = (params?: { tab?: 'mine' | 'all' | 'saved'; search?: string }) =>
+  apiClient.get<unknown, { data: Trip[] }>('/trips', { params });
 
-export const getTripById = (id: string) => apiClient.get(`/trips/${id}`);
+export const getTripById = (id: string) => apiClient.get<unknown, { data: Trip }>(`/trips/${id}`);
 
-export const updateTrip = (id: string, data: any) => apiClient.patch(`/trips/${id}`, data);
+export const updateTrip = (id: string, data: Partial<CreateTripPayload>) => apiClient.patch<unknown, { data: Trip }>(`/trips/${id}`, data);
 
 export const deleteTrip = (id: string) => apiClient.delete(`/trips/${id}`);
 
