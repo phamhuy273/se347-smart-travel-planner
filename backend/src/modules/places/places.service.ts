@@ -3,10 +3,27 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
-import { PlaceCategory } from '@prisma/client';
+import { PlaceCategory, Prisma, TripVisibility } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreatePlaceDto, UpdatePlaceDto, ReorderPlaceDto } from './dto';
+import { resolveTripRole } from './guards/trip-role.guard';
+
+const sharedStopSelect = {
+  id: true,
+  trip_id: true,
+  trip_day_id: true,
+  place_name: true,
+  formatted_address: true,
+  latitude: true,
+  longitude: true,
+  thumbnail_url: true,
+  category: true,
+  order_index: true,
+  created_at: true,
+  updated_at: true,
+} satisfies Prisma.PlaceItemSelect;
 
 @Injectable()
 export class PlacesService {
@@ -156,52 +173,88 @@ export class PlacesService {
    * Lấy cấu trúc cây toàn bộ lịch trình chuyến đi (các ngày, địa điểm đã sắp xếp, kho lưu tạm).
    * Phục vụ cho giao diện Canvas đa cột và bản đồ Mapbox GL JS của Frontend.
    */
-  async getTripItinerary(tripId: string) {
-    const trip = await this.prisma.trip.findUnique({
-      where: { id: tripId, is_deleted: false },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        destination: true,
-        start_date: true,
-        end_date: true,
-        cover_image_url: true,
-        visibility: true,
-        owner_id: true,
-      },
-    });
+  async getTripItinerary(tripId: string, userId: string) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const result = await tx.trip.findUnique({
+          where: { id: tripId, is_deleted: false },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            destination: true,
+            start_date: true,
+            end_date: true,
+            cover_image_url: true,
+            visibility: true,
+            owner_id: true,
+            members: { where: { user_id: userId }, select: { role: true } },
+          },
+        });
+        if (!result) {
+          throw new NotFoundException('Không tìm thấy chuyến đi');
+        }
+        const { members, ...trip } = result;
+        const role = resolveTripRole(trip.owner_id, userId, members[0]?.role);
+        if (
+          !role &&
+          trip.visibility !== TripVisibility.UNLISTED &&
+          trip.visibility !== TripVisibility.PUBLIC
+        ) {
+          throw new ForbiddenException('Bạn không có quyền xem chuyến đi này');
+        }
 
-    if (!trip) {
-      throw new NotFoundException(`Chuyến đi với id: ${tripId} không tồn tại`);
-    }
-
-    const days = await this.prisma.tripDay.findMany({
-      where: { trip_id: tripId },
-      orderBy: { day_number: 'asc' },
-      include: {
-        place_items: {
+        const dayQuery = {
+          where: { trip_id: tripId },
+          orderBy: { day_number: 'asc' },
+        } satisfies Prisma.TripDayFindManyArgs;
+        const stopsQuery = {
+          where: { trip_id: tripId },
           orderBy: { order_index: 'asc' },
-        },
+        } satisfies Prisma.PlaceItemFindManyArgs;
+
+        const days = role
+          ? await tx.tripDay.findMany({
+              ...dayQuery,
+              include: { place_items: stopsQuery },
+            })
+          : (
+              await tx.tripDay.findMany({
+                ...dayQuery,
+                include: {
+                  place_items: { ...stopsQuery, select: sharedStopSelect },
+                },
+              })
+            ).map((day) => ({
+              ...day,
+              place_items: day.place_items.map((stop) => ({
+                ...stop,
+                notes: null,
+                start_time: null,
+                duration_minutes: null,
+              })),
+            }));
+
+        const unassignedPlaces = role
+          ? await tx.placeItem.findMany({
+              where: { trip_id: tripId, trip_day_id: null },
+              orderBy: { order_index: 'asc' },
+            })
+          : [];
+
+        const totalPlacesInDays = days.reduce(
+          (sum, day) => sum + day.place_items.length,
+          0,
+        );
+        return {
+          trip,
+          days,
+          unassigned_places: unassignedPlaces,
+          total_places: totalPlacesInDays + unassignedPlaces.length,
+        };
       },
-    });
-
-    const unassignedPlaces = await this.prisma.placeItem.findMany({
-      where: {
-        trip_id: tripId,
-        trip_day_id: null,
-      },
-      orderBy: { order_index: 'asc' },
-    });
-
-    const totalPlacesInDays = days.reduce((sum, day) => sum + day.place_items.length, 0);
-
-    return {
-      trip,
-      days,
-      unassigned_places: unassignedPlaces,
-      total_places: totalPlacesInDays + unassignedPlaces.length,
-    };
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   /**

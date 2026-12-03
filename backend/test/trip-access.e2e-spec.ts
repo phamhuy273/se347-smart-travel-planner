@@ -32,7 +32,12 @@ describe('Trip access (HTTP)', () => {
   let app: INestApplication;
 
   const places = {
-    getTripItinerary: vi.fn().mockResolvedValue({ days: [] }),
+    getTripItinerary: vi.fn((id: string, userId: string) =>
+      new PlacesService(prisma as unknown as PrismaService).getTripItinerary(
+        id,
+        userId,
+      ),
+    ),
     getPlaceById: vi.fn().mockResolvedValue({ id: placeId }),
     updatePlace: vi.fn().mockResolvedValue({ id: placeId }),
     createPlace: vi.fn().mockResolvedValue({ id: placeId }),
@@ -55,9 +60,13 @@ describe('Trip access (HTTP)', () => {
           members: role ? [{ role }] : [],
         };
       }),
+      findUnique: vi.fn(async (args) => prisma.trip.findFirst(args)),
       update: vi.fn(async ({ data }) => ({ ...data })),
     },
+    $transaction: vi.fn(async (work) => work(prisma)),
+    tripDay: { findMany: vi.fn(async () => []) },
     placeItem: {
+      findMany: vi.fn(async () => []),
       findUnique: vi.fn(async ({ where }) => ({
         trip_id:
           where.id === otherPlaceId
@@ -102,6 +111,7 @@ describe('Trip access (HTTP)', () => {
       .set('Authorization', 'Bearer test')
       .expect(401);
     expect(prisma.trip.findFirst).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it.each(['owner', 'editor', 'viewer'])(
@@ -111,7 +121,7 @@ describe('Trip access (HTTP)', () => {
         .get('/trips/' + tripId + '/itinerary')
         .set('Authorization', bearer(id))
         .expect(200);
-      expect(places.getTripItinerary).toHaveBeenCalledWith(tripId);
+      expect(places.getTripItinerary).toHaveBeenCalledWith(tripId, id);
     },
   );
 
