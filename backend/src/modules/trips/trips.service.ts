@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, TripVisibility } from '@prisma/client';
+import { Prisma, TripVisibility, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { resolveTripRole } from '../places/guards/trip-role.guard';
 import { CreateTripDto } from './dto/create-trip.dto';
@@ -89,6 +89,9 @@ export class TripsService {
       conditions.title = { contains: search, mode: 'insensitive' };
     }
 
+    const membership = {
+      some: { user_id: userId, role: { in: [UserRole.EDITOR, UserRole.VIEWER] } },
+    } satisfies Prisma.TripMemberListRelationFilter;
     let where: Prisma.TripWhereInput;
 
     switch (tab) {
@@ -96,7 +99,18 @@ export class TripsService {
         where = { ...conditions, owner_id: userId };
         break;
       case TripTab.SAVED:
-        where = { ...conditions, bookmarks: { some: { user_id: userId } } };
+        where = {
+          ...conditions,
+          bookmarks: { some: { user_id: userId } },
+          OR: [
+            { visibility: { not: TripVisibility.PRIVATE } },
+            { owner_id: userId },
+            { members: membership },
+          ],
+        };
+        break;
+      case TripTab.SHARED:
+        where = { ...conditions, owner_id: { not: userId }, members: membership };
         break;
       default:
         where = {
@@ -104,7 +118,7 @@ export class TripsService {
           OR: [
             { visibility: TripVisibility.PUBLIC },
             { owner_id: userId },
-            { members: { some: { user_id: userId } } },
+            { members: membership },
           ],
         };
     }
@@ -144,6 +158,7 @@ export class TripsService {
     return {
       ...result,
       my_role: role,
+      currentUserRole: role,
     };
   }
 
