@@ -39,6 +39,11 @@ describe('Collab members (HTTP)', () => {
     avatar_url: null,
     email: 'fixture@example.test',
   });
+  const accounts = new Map([
+    ['owner@example.test', ownerId],
+    ['editor@example.test', editorId],
+    ['new@example.test', outsiderId],
+  ]);
   const roles = new Map<string, UserRole>();
   let tripDeleted: boolean;
   let app: INestApplication;
@@ -64,7 +69,12 @@ describe('Collab members (HTTP)', () => {
   }
 
   const prisma = {
-    user: { findUnique: vi.fn(async ({ where }) => user(where.id)) },
+    user: {
+      findUnique: vi.fn(async ({ where }) => {
+        const id = where.id ?? accounts.get(where.email);
+        return id ? user(id) : null;
+      }),
+    },
     trip: {
       findFirst: vi.fn(async ({ where, select }) => {
         if (where.is_deleted !== false) return null;
@@ -102,6 +112,29 @@ describe('Collab members (HTTP)', () => {
       findUnique: vi.fn(async () => ({ trip_id: tripId })),
     },
     tripMember: {
+      create: vi.fn(async ({ data }) => {
+        const trip = data.trip.connect;
+        const userId = data.user.connect.id;
+        if (
+          trip.id !== tripId ||
+          trip.owner_id !== ownerId ||
+          trip.is_deleted !== false ||
+          tripDeleted
+        ) {
+          throw missingRecord();
+        }
+        if (roles.has(userId)) {
+          throw new Prisma.PrismaClientKnownRequestError(
+            'Duplicate membership',
+            {
+              code: 'P2002',
+              clientVersion: 'test',
+            },
+          );
+        }
+        roles.set(userId, data.role);
+        return { user: user(userId), role: data.role, joined_at: joinedAt };
+      }),
       update: vi.fn(async ({ where, data }) => {
         const id = managedUser(where);
         roles.set(id, data.role);
@@ -296,6 +329,108 @@ describe('Collab members (HTTP)', () => {
         }),
       );
     }
+  });
+
+  describe('adding a member by email', () => {
+    const add = (actorId: string, body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(rosterPath)
+        .set('Authorization', bearer(actorId))
+        .send(body);
+
+    it('adds a registered user by normalized email and grants the assigned role', async () => {
+      const server = app.getHttpServer();
+      const token = bearer(outsiderId);
+      await request(server)
+        .get(rosterPath)
+        .set('Authorization', token)
+        .expect(403);
+
+      await add(ownerId, { email: '  New@Example.Test  ', role: 'EDITOR' })
+        .expect(201)
+        .expect(({ body }) => {
+          expect(body.data).toEqual({
+            member: {
+              userId: outsiderId,
+              fullName: 'Test member',
+              avatarUrl: null,
+              role: 'EDITOR',
+              joinedAt: joinedAt.toISOString(),
+            },
+          });
+        });
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: 'new@example.test' },
+        select: { id: true },
+      });
+      await request(server)
+        .get(rosterPath)
+        .set('Authorization', token)
+        .expect(200);
+      await request(server)
+        .patch('/api/v1/places/' + placeId)
+        .set('Authorization', token)
+        .send({ notes: 'new editor' })
+        .expect(200);
+    });
+
+    it('requires the owner of the requested trip', async () => {
+      const body = { email: 'new@example.test', role: 'VIEWER' };
+      const server = app.getHttpServer();
+      await request(server).post(rosterPath).send(body).expect(401);
+      for (const id of [editorId, viewerId, outsiderId]) {
+        await add(id, body).expect(403);
+      }
+      await request(server)
+        .post('/api/v1/trips/' + otherTripId + '/members')
+        .set('Authorization', bearer(ownerId))
+        .send(body)
+        .expect(403);
+      tripDeleted = true;
+      await add(ownerId, body).expect(404);
+      expect(prisma.tripMember.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unknown account and the owner as a target', async () => {
+      await add(ownerId, {
+        email: 'missing@example.test',
+        role: 'VIEWER',
+      }).expect(404);
+      await add(ownerId, {
+        email: 'OWNER@example.test',
+        role: 'VIEWER',
+      }).expect(403);
+      expect(prisma.tripMember.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { email: 'invalid', role: 'VIEWER' },
+      { email: 'new@example.test', role: 'OWNER' },
+      { email: 'new@example.test' },
+    ])('rejects invalid invitation body %j', async (body) => {
+      await add(ownerId, body).expect(400);
+      expect(prisma.tripMember.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects duplicate membership and leaves the current role intact', async () => {
+      await add(ownerId, {
+        email: 'editor@example.test',
+        role: 'VIEWER',
+      }).expect(409);
+      expect(roles.get(editorId)).toBe(UserRole.EDITOR);
+      expect(prisma.tripMember.update).not.toHaveBeenCalled();
+    });
+
+    it('creates only one membership when invitations race', async () => {
+      const responses = await Promise.all([
+        add(ownerId, { email: 'new@example.test', role: 'EDITOR' }),
+        add(ownerId, { email: 'new@example.test', role: 'VIEWER' }),
+      ]);
+      expect(responses.map((reply) => reply.status).sort()).toEqual([201, 409]);
+      const created = responses.find((reply) => reply.status === 201);
+      expect(roles.get(outsiderId)).toBe(created?.body.data.member.role);
+      expect(roles.size).toBe(3);
+    });
   });
 
   it('applies updates and removal on the next request with the same token', async () => {

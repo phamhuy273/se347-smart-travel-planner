@@ -1,10 +1,12 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { InviteTripMemberDto } from './dto/invite-trip-member.dto';
 import { UpdateTripMemberDto } from './dto/update-trip-member.dto';
 
 const userSelect = {
@@ -51,6 +53,49 @@ export class MembersService {
           ),
       ],
     };
+  }
+
+  async invite(tripId: string, ownerId: string, dto: InviteTripMemberDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true },
+    });
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy tài khoản theo email');
+    }
+    if (user.id === ownerId) {
+      throw new ForbiddenException('Không thể mời chủ chuyến đi');
+    }
+
+    try {
+      const member = await this.prisma.tripMember.create({
+        data: {
+          trip: {
+            connect: { id: tripId, owner_id: ownerId, is_deleted: false },
+          },
+          user: { connect: { id: user.id } },
+          role: dto.role,
+        },
+        select: memberSelect,
+      });
+      return {
+        member: this.toMember(member.user, member.role, member.joined_at),
+      };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2002') {
+          throw new ConflictException(
+            'Tài khoản đã là thành viên của chuyến đi',
+          );
+        }
+        if (error.code === 'P2025' || error.code === 'P2003') {
+          throw new NotFoundException(
+            'Không tìm thấy chuyến đi hoặc tài khoản',
+          );
+        }
+      }
+      throw error;
+    }
   }
 
   async updateRole(

@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
@@ -13,6 +14,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TripRoles } from '../places/decorators/trip-roles.decorator';
 import { TripRoleGuard } from '../places/guards/trip-role.guard';
+import { InviteTripMemberDto } from './dto/invite-trip-member.dto';
 import { UpdateTripMemberDto } from './dto/update-trip-member.dto';
 import { MembersService } from './members.service';
 
@@ -25,6 +27,16 @@ export class MembersController {
   @TripRoles(UserRole.OWNER, UserRole.EDITOR, UserRole.VIEWER)
   list(@Param('tripId', TrimmedUUIDPipe) tripId: string) {
     return this.membersService.list(tripId);
+  }
+
+  @Post()
+  @TripRoles(UserRole.OWNER)
+  invite(
+    @Param('tripId', TrimmedUUIDPipe) tripId: string,
+    @CurrentUser('id') ownerId: string,
+    @Body() dto: InviteTripMemberDto,
+  ) {
+    return this.membersService.invite(tripId, ownerId, dto);
   }
 
   @Patch(':userId')
