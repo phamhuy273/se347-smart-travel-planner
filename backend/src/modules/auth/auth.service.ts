@@ -258,38 +258,31 @@ export class AuthService {
   }
 
   async googleLogin(dto: GoogleLoginDto, res?: Response) {
-    let email = dto.email?.toLowerCase().trim();
-    let fullName = dto.full_name?.trim() || 'Người dùng Google';
-    let avatarUrl = dto.avatar_url;
-    let googleId = `google_${Date.now()}`;
-
-    // 1. Kiểm tra nếu là Google ID Token thật (JWT gồm 3 phần phân cách bởi dấu chấm)
-    const isRealGoogleToken = dto.credential && dto.credential.split('.').length === 3 && !dto.credential.startsWith('mock:');
-
-    if (isRealGoogleToken) {
-      try {
-        const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${dto.credential}`);
-        if (!response.ok) {
-          throw new UnauthorizedException('Mã xác thực Google không hợp lệ hoặc đã hết hạn');
-        }
-        const data: any = await response.json();
-        email = data.email?.toLowerCase().trim();
-        fullName = data.name || fullName;
-        avatarUrl = data.picture || avatarUrl;
-        googleId = data.sub;
-      } catch (err: any) {
-        if (err instanceof UnauthorizedException) throw err;
-        this.logger.warn(`Google token validation network error, falling back to provided details: ${err.message}`);
-      }
-    } else if (dto.credential.startsWith('mock:')) {
-      // Dev mode mock login
-      email = email || `${dto.credential.replace('mock:', '')}@gmail.com`;
-      googleId = `mock_gid_${email}`;
+    const audience = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+    if (!audience || dto.credential.split('.').length !== 3 || dto.credential.startsWith('mock:')) {
+      throw new UnauthorizedException('Không thể xác thực tài khoản Google');
     }
 
-    if (!email) {
-      throw new BadRequestException('Không tìm thấy thông tin email từ tài khoản Google');
+    const url = new URL('https://oauth2.googleapis.com/tokeninfo');
+    url.searchParams.set('id_token', dto.credential);
+    const claims = await fetch(url)
+      .then((response) => response.ok ? response.json() : null)
+      .catch(() => null);
+
+    if (
+      claims?.aud !== audience ||
+      !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) ||
+      ![true, 'true'].includes(claims.email_verified) ||
+      typeof claims.sub !== 'string' || !claims.sub ||
+      typeof claims.email !== 'string' || !claims.email.trim()
+    ) {
+      throw new UnauthorizedException('Không thể xác thực tài khoản Google');
     }
+
+    const email = claims.email.toLowerCase().trim();
+    const fullName = claims.name || 'Người dùng Google';
+    const avatarUrl = claims.picture;
+    const googleId = claims.sub;
 
     // 2. Tìm hoặc tạo user trong CSDL
     let user = await this.prisma.user.findFirst({
@@ -300,6 +293,10 @@ export class AuthService {
         ],
       },
     });
+
+    if (user?.google_id && user.google_id !== googleId) {
+      throw new UnauthorizedException('Không thể xác thực tài khoản Google');
+    }
 
     if (user) {
       // Update Google ID và Avatar nếu chưa có
