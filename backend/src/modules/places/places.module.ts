@@ -1,15 +1,12 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { AuthModule } from '../auth/auth.module';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { PlacesController } from './places.controller';
 import { PlacesService } from './places.service';
 import { TripRoleGuard } from './guards/trip-role.guard';
 
 @Module({
-  imports: [
-    PrismaModule,
-    JwtModule.register({}),
-  ],
+  imports: [PrismaModule, AuthModule],
   controllers: [PlacesController],
   providers: [PlacesService, TripRoleGuard],
   exports: [PlacesService, TripRoleGuard],

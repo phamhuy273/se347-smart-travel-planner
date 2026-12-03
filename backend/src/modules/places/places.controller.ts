@@ -20,12 +20,14 @@ import {
 import { UserRole } from '@prisma/client';
 import { PlacesService } from './places.service';
 import { CreatePlaceDto, UpdatePlaceDto, ReorderPlaceDto } from './dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TripRoleGuard } from './guards/trip-role.guard';
 import { TripRoles } from './decorators/trip-roles.decorator';
 import { TrimmedUUIDPipe } from '../../common/pipes/trimmed-uuid.pipe';
 
 @ApiTags('Module 3: Lập Lịch Trình Kéo Thả & Bản Đồ Mapbox')
 @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller()
 export class PlacesController {
   constructor(private readonly placesService: PlacesService) {}

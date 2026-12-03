@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, TripVisibility } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { resolveTripRole } from '../places/guards/trip-role.guard';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
 import { GetTripsQueryDto, TripTab } from './dto/get-trips-query.dto';
@@ -132,10 +133,9 @@ export class TripsService {
       throw new NotFoundException('Không tìm thấy chuyến đi');
     }
 
-    const isOwner = trip.owner_id === userId;
-    const isMember = trip.members.length > 0;
+    const role = resolveTripRole(trip.owner_id, userId, trip.members[0]?.role);
 
-    if (trip.visibility === TripVisibility.PRIVATE && !isOwner && !isMember) {
+    if (trip.visibility === TripVisibility.PRIVATE && !role) {
       throw new ForbiddenException('Bạn không có quyền xem chuyến đi này');
     }
 
@@ -143,7 +143,7 @@ export class TripsService {
 
     return {
       ...result,
-      my_role: isOwner ? 'OWNER' : isMember ? members[0].role : null,
+      my_role: role,
     };
   }
 
