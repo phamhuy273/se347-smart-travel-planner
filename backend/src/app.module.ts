@@ -7,6 +7,7 @@ import { UploadModule } from './common/upload/upload.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { PlacesModule } from './modules/places/places.module';
+import { ChecklistsModule } from './modules/checklists/checklists.module';
 import { CollabModule } from './modules/collab/collab.module';
 
 @Module({
@@ -20,6 +21,7 @@ import { CollabModule } from './modules/collab/collab.module';
     AuthModule,
     TripsModule,
     PlacesModule,
+    ChecklistsModule,
     CollabModule,
   ],
   controllers: [AppController],
