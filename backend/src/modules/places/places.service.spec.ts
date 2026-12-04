@@ -117,6 +117,27 @@ describe('PlacesService - Unit Tests', () => {
       expect(prismaMock.placeItem.create).toHaveBeenCalled();
     });
 
+    it('rejects a reorder when the target day belongs to another trip', async () => {
+      prismaMock.placeItem.findUnique.mockResolvedValue({ id: mockPlaceId, trip_id: mockTripId });
+      prismaMock.tripDay.findFirst.mockResolvedValue(null);
+
+      await expect(service.reorderPlace(mockPlaceId, { target_day_id: 'other-trip-day' }))
+        .rejects.toThrow(NotFoundException);
+
+      expect(prismaMock.tripDay.findFirst).toHaveBeenCalledWith({
+        where: { id: 'other-trip-day', trip_id: mockTripId },
+        select: { id: true },
+      });
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('propagates a database read failure instead of returning sample data', async () => {
+      const unavailable = new Error('database unavailable');
+      prismaMock.placeItem.findUnique.mockRejectedValueOnce(unavailable);
+
+      await expect(service.getPlaceById(mockPlaceId)).rejects.toBe(unavailable);
+    });
+
     it('getPlaceById: Ném NotFoundException nếu địa điểm không tồn tại', async () => {
       prismaMock.placeItem.findUnique.mockResolvedValue(null);
 

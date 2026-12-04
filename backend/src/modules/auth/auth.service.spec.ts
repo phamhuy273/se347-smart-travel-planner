@@ -247,26 +247,74 @@ describe('AuthService', () => {
     expect(mockPrisma.refreshToken.create).toHaveBeenCalled();
   });
 
-  it('should authenticate via Google Login and return token without sensitive fields', async () => {
-    mockPrisma.user.findFirst.mockResolvedValueOnce(null);
-    mockPrisma.user.create.mockResolvedValueOnce(
-      createFullDbUser({
-        id: 'google-user-1',
-        email: 'dev@gmail.com',
-        full_name: 'Google User',
-        google_id: 'mock_gid_dev@gmail.com',
-      }),
-    );
+  describe('Google Login', () => {
+    const credential = 'header.payload.signature';
+    const claims = {
+      aud: 'wanderflow-test-client',
+      iss: 'https://accounts.google.com',
+      sub: 'google-verified-subject',
+      email: 'verified@example.com',
+      email_verified: 'true',
+      name: 'Google User',
+    };
 
-    const result = await service.googleLogin({
-      credential: 'mock:dev',
-      email: 'dev@gmail.com',
-      full_name: 'Google User',
+    beforeEach(() => {
+      vi.stubEnv('GOOGLE_CLIENT_ID', claims.aud);
     });
 
-    expect(result.accessToken).toBe('mock-token');
-    expect(result.user.email).toBe('dev@gmail.com');
-    expectSafePublicUser(result.user);
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    });
+
+    it('creates a session using verified claims', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => claims }));
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.user.create.mockResolvedValueOnce(
+        createFullDbUser({
+          id: 'google-user',
+          email: claims.email,
+          full_name: claims.name,
+          google_id: claims.sub,
+        }),
+      );
+
+      const result = await service.googleLogin({ credential, email: 'ignored@example.com' });
+
+      expect(result.accessToken).toBe('mock-token');
+      expect(result.user.email).toBe(claims.email);
+      expectSafePublicUser(result.user);
+    });
+
+    it('rejects demo credentials without looking up an account', async () => {
+      await expect(service.googleLogin({ credential: 'mock:demo' })).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { aud: 'another-client' },
+      { email_verified: 'false' },
+    ])('rejects untrusted Google claims %j', async (overrides) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...claims, ...overrides }),
+      }));
+
+      await expect(service.googleLogin({ credential })).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('rejects identity when Google is unavailable', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network unavailable')));
+
+      await expect(service.googleLogin({
+        credential,
+        email: claims.email,
+      })).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+    });
   });
 
   it('should rotate token on first refresh by shortening expires_at to now + 10s without revoking', async () => {

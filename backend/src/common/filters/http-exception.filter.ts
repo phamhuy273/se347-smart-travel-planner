@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { STATUS_CODES } from 'node:http';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -34,15 +35,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = exception.message;
     }
 
+    // Accept URLs carry a credential. Drop the token, query and exception details.
+    const invitePath = request.path.replace(
+      /(\/invites\/)(?:[A-Za-z0-9_-]{43}(?=\/|$)|[^/]+(?=\/accept(?:\/|$)))/i,
+      '$1[redacted]',
+    );
+    let path = request.url;
+    if (invitePath !== request.path) {
+      path = invitePath;
+      message = STATUS_CODES[status] || 'Request failed';
+    }
+
     this.logger.error(
-      `[${request.method}] ${request.url} - Status: ${status} - Message: ${JSON.stringify(message)}`,
+      `[${request.method}] ${path} - Status: ${status} - Message: ${JSON.stringify(message)}`,
     );
 
     response.status(status).json({
       statusCode: status,
       message,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
     });
   }
 }
