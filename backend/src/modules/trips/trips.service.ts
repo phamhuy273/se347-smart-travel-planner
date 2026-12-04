@@ -1,17 +1,20 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, TripVisibility } from '@prisma/client';
+import { Prisma, TripVisibility, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { resolveTripRole } from '../places/guards/trip-role.guard';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
 import { GetTripsQueryDto, TripTab } from './dto/get-trips-query.dto';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_TRIP_DAYS = 365;
+const MAX_ADD_DAY_ATTEMPTS = 5;
 
 const tripOwnerSelect = {
   id: true,
@@ -88,6 +91,9 @@ export class TripsService {
       conditions.title = { contains: search, mode: 'insensitive' };
     }
 
+    const membership = {
+      some: { user_id: userId, role: { in: [UserRole.EDITOR, UserRole.VIEWER] } },
+    } satisfies Prisma.TripMemberListRelationFilter;
     let where: Prisma.TripWhereInput;
 
     switch (tab) {
@@ -95,7 +101,18 @@ export class TripsService {
         where = { ...conditions, owner_id: userId };
         break;
       case TripTab.SAVED:
-        where = { ...conditions, bookmarks: { some: { user_id: userId } } };
+        where = {
+          ...conditions,
+          bookmarks: { some: { user_id: userId } },
+          OR: [
+            { visibility: { not: TripVisibility.PRIVATE } },
+            { owner_id: userId },
+            { members: membership },
+          ],
+        };
+        break;
+      case TripTab.SHARED:
+        where = { ...conditions, owner_id: { not: userId }, members: membership };
         break;
       default:
         where = {
@@ -103,7 +120,7 @@ export class TripsService {
           OR: [
             { visibility: TripVisibility.PUBLIC },
             { owner_id: userId },
-            { members: { some: { user_id: userId } } },
+            { members: membership },
           ],
         };
     }
@@ -132,10 +149,9 @@ export class TripsService {
       throw new NotFoundException('Không tìm thấy chuyến đi');
     }
 
-    const isOwner = trip.owner_id === userId;
-    const isMember = trip.members.length > 0;
+    const role = resolveTripRole(trip.owner_id, userId, trip.members[0]?.role);
 
-    if (trip.visibility === TripVisibility.PRIVATE && !isOwner && !isMember) {
+    if (trip.visibility === TripVisibility.PRIVATE && !role) {
       throw new ForbiddenException('Bạn không có quyền xem chuyến đi này');
     }
 
@@ -143,8 +159,74 @@ export class TripsService {
 
     return {
       ...result,
-      my_role: isOwner ? 'OWNER' : isMember ? members[0].role : null,
+      my_role: role,
+      currentUserRole: role,
     };
+  }
+
+  async addDay(userId: string, tripId: string) {
+    for (let attempt = 0; attempt < MAX_ADD_DAY_ATTEMPTS; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          (tx) => this.appendDay(tx, userId, tripId),
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
+      } catch (error) {
+        if (
+          !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+          (error.code !== 'P2034' && error.code !== 'P2002')
+        ) {
+          throw error;
+        }
+      }
+    }
+    throw new ConflictException('Lịch trình vừa thay đổi. Vui lòng thử lại');
+  }
+
+  private async appendDay(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    tripId: string,
+  ) {
+    const trip = await tx.trip.findFirst({
+      where: { id: tripId, is_deleted: false },
+      select: {
+        owner_id: true,
+        start_date: true,
+        end_date: true,
+        members: { where: { user_id: userId }, select: { role: true } },
+      },
+    });
+    if (!trip) {
+      throw new NotFoundException('Không tìm thấy chuyến đi');
+    }
+
+    const role = resolveTripRole(trip.owner_id, userId, trip.members[0]?.role);
+    if (role !== UserRole.OWNER && role !== UserRole.EDITOR) {
+      throw new ForbiddenException('Bạn không có quyền thêm ngày vào chuyến đi');
+    }
+
+    const { _max } = await tx.tripDay.aggregate({
+      where: { trip_id: tripId },
+      _max: { date: true, day_number: true },
+    });
+    const dayNumber = (_max.day_number ?? 0) + 1;
+    const start = trip.start_date.getTime();
+    const tail = Math.max(trip.end_date.getTime(), _max.date?.getTime() ?? start, start);
+    const date = new Date(tail + MS_PER_DAY);
+
+    if (dayNumber > MAX_TRIP_DAYS || date.getTime() - start >= MAX_TRIP_DAYS * MS_PER_DAY) {
+      throw new BadRequestException(`Chuyến đi không được dài quá ${MAX_TRIP_DAYS} ngày`);
+    }
+
+    const day = await tx.tripDay.create({
+      data: { trip_id: tripId, day_number: dayNumber, date },
+    });
+    await tx.trip.update({
+      where: { id: tripId },
+      data: { end_date: date },
+    });
+    return { ...day, place_items: [] };
   }
 
   async findUpcoming(userId: string) {

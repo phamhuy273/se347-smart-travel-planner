@@ -9,6 +9,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
+import type { Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -190,7 +191,46 @@ export class AuthService {
     return { message: 'Đã gửi lại email xác nhận kích hoạt tài khoản thành công. Vui lòng kiểm tra hòm thư!' };
   }
 
-  async login(dto: LoginDto) {
+  async createSession(user: any, res?: Response) {
+    // 1. Sinh Access Token (15-30 phút theo chuẩn bảo mật, chứa sub, email, role)
+    const payload = { sub: user.id, email: user.email, role: 'USER' };
+    const accessToken = await this.jwtService.signAsync(payload, {
+      expiresIn: (process.env.JWT_ACCESS_EXPIRES_IN || '30m') as any,
+    });
+
+    // 2. Sinh Refresh Token ngẫu nhiên và lưu vào CSDL (refresh_tokens)
+    const rawRefreshToken = crypto.randomBytes(40).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+    const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 ngày
+
+    await this.prisma.refreshToken.create({
+      data: {
+        user_id: user.id,
+        token_hash: tokenHash,
+        expires_at: refreshExpiresAt,
+      },
+    });
+
+    // 3. Gán Refresh Token vào HttpOnly Cookie nếu có response object
+    if (res && typeof res.cookie === 'function') {
+      const isProd = process.env.NODE_ENV === 'production';
+      res.cookie('refresh_token', rawRefreshToken, {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? 'strict' : 'lax',
+        path: '/',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+    }
+
+    const { password_hash: _password_hash, verify_token: _verify_token, ...safeUser } = user;
+    return {
+      user: safeUser,
+      accessToken,
+    };
+  }
+
+  async login(dto: LoginDto, res?: Response) {
     const email = dto.email.toLowerCase().trim();
 
     // 1. Tìm user theo email
@@ -213,52 +253,36 @@ export class AuthService {
       throw new UnauthorizedException('Tài khoản của bạn chưa được kích hoạt email. Vui lòng kiểm tra hộp thư để bấm xác nhận trước khi đăng nhập!');
     }
 
-    // 4. Sinh JWT access token
-    const payload = { sub: user.id, email: user.email };
-    const accessToken = await this.jwtService.signAsync(payload);
-
-    // 5. Ẩn password_hash trước khi trả về
-    const { password_hash: _password_hash, verify_token: _verify_token, ...safeUser } = user;
-
-    return {
-      user: safeUser,
-      accessToken,
-    };
+    // 4. Cấp cặp Access Token & Refresh Token (lưu DB + gán HttpOnly Cookie)
+    return this.createSession(user, res);
   }
 
-  async googleLogin(dto: GoogleLoginDto) {
-    let email = dto.email?.toLowerCase().trim();
-    let fullName = dto.full_name?.trim() || 'Người dùng Google';
-    let avatarUrl = dto.avatar_url;
-    let googleId = `google_${Date.now()}`;
-
-    // 1. Kiểm tra nếu là Google ID Token thật (JWT gồm 3 phần phân cách bởi dấu chấm)
-    const isRealGoogleToken = dto.credential && dto.credential.split('.').length === 3 && !dto.credential.startsWith('mock:');
-
-    if (isRealGoogleToken) {
-      try {
-        const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${dto.credential}`);
-        if (!response.ok) {
-          throw new UnauthorizedException('Mã xác thực Google không hợp lệ hoặc đã hết hạn');
-        }
-        const data: any = await response.json();
-        email = data.email?.toLowerCase().trim();
-        fullName = data.name || fullName;
-        avatarUrl = data.picture || avatarUrl;
-        googleId = data.sub;
-      } catch (err: any) {
-        if (err instanceof UnauthorizedException) throw err;
-        this.logger.warn(`Google token validation network error, falling back to provided details: ${err.message}`);
-      }
-    } else if (dto.credential.startsWith('mock:')) {
-      // Dev mode mock login
-      email = email || `${dto.credential.replace('mock:', '')}@gmail.com`;
-      googleId = `mock_gid_${email}`;
+  async googleLogin(dto: GoogleLoginDto, res?: Response) {
+    const audience = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+    if (!audience || dto.credential.split('.').length !== 3 || dto.credential.startsWith('mock:')) {
+      throw new UnauthorizedException('Không thể xác thực tài khoản Google');
     }
 
-    if (!email) {
-      throw new BadRequestException('Không tìm thấy thông tin email từ tài khoản Google');
+    const url = new URL('https://oauth2.googleapis.com/tokeninfo');
+    url.searchParams.set('id_token', dto.credential);
+    const claims = await fetch(url)
+      .then((response) => response.ok ? response.json() : null)
+      .catch(() => null);
+
+    if (
+      claims?.aud !== audience ||
+      !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) ||
+      ![true, 'true'].includes(claims.email_verified) ||
+      typeof claims.sub !== 'string' || !claims.sub ||
+      typeof claims.email !== 'string' || !claims.email.trim()
+    ) {
+      throw new UnauthorizedException('Không thể xác thực tài khoản Google');
     }
+
+    const email = claims.email.toLowerCase().trim();
+    const fullName = claims.name || 'Người dùng Google';
+    const avatarUrl = claims.picture;
+    const googleId = claims.sub;
 
     // 2. Tìm hoặc tạo user trong CSDL
     let user = await this.prisma.user.findFirst({
@@ -269,6 +293,10 @@ export class AuthService {
         ],
       },
     });
+
+    if (user?.google_id && user.google_id !== googleId) {
+      throw new UnauthorizedException('Không thể xác thực tài khoản Google');
+    }
 
     if (user) {
       // Update Google ID và Avatar nếu chưa có
@@ -293,15 +321,74 @@ export class AuthService {
       });
     }
 
-    // 3. Cấp access token
-    const payload = { sub: user.id, email: user.email };
-    const accessToken = await this.jwtService.signAsync(payload);
+    // 3. Cấp cặp Access Token & Refresh Token
+    return this.createSession(user, res);
+  }
 
-    const { password_hash: _pw, verify_token: _vt, ...safeUser } = user;
-    return {
-      user: safeUser,
-      accessToken,
-    };
+  async refreshToken(rawRefreshToken: string | undefined, res?: Response) {
+    if (!rawRefreshToken) {
+      throw new UnauthorizedException('Không tìm thấy phiên làm việc (Refresh Token)');
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+
+    const tokenRecord = await this.prisma.refreshToken.findFirst({
+      where: {
+        token_hash: tokenHash,
+        is_revoked: false,
+      },
+      include: {
+        user: true,
+      },
+    });
+
+    if (!tokenRecord) {
+      throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi');
+    }
+
+    if (new Date() > tokenRecord.expires_at) {
+      await this.prisma.refreshToken.update({
+        where: { id: tokenRecord.id },
+        data: { is_revoked: true },
+      });
+      throw new UnauthorizedException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!');
+    }
+
+    // Thu hồi refresh token cũ (Token Rotation)
+    await this.prisma.refreshToken.update({
+      where: { id: tokenRecord.id },
+      data: { is_revoked: true },
+    });
+
+    // Tạo phiên mới và set cookie mới
+    return this.createSession(tokenRecord.user, res);
+  }
+
+  async logout(rawRefreshToken: string | undefined, res?: Response) {
+    if (rawRefreshToken) {
+      const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+      await this.prisma.refreshToken.updateMany({
+        where: {
+          token_hash: tokenHash,
+          is_revoked: false,
+        },
+        data: {
+          is_revoked: true,
+        },
+      });
+    }
+
+    if (res && typeof res.clearCookie === 'function') {
+      const isProd = process.env.NODE_ENV === 'production';
+      res.clearCookie('refresh_token', {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? 'strict' : 'lax',
+        path: '/',
+      });
+    }
+
+    return { message: 'Đăng xuất thành công' };
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {

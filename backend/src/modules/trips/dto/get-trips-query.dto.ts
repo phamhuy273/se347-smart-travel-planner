@@ -4,6 +4,7 @@ export enum TripTab {
   MINE = 'mine',
   ALL = 'all',
   SAVED = 'saved',
+  SHARED = 'shared',
 }
 
 export class GetTripsQueryDto {
