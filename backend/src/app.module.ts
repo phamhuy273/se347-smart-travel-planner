@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { PlacesModule } from './modules/places/places.module';
 import { ChecklistsModule } from './modules/checklists/checklists.module';
+import { ExploreModule } from './modules/explore/explore.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ChecklistsModule } from './modules/checklists/checklists.module';
     TripsModule,
     PlacesModule,
     ChecklistsModule,
+    ExploreModule,
   ],
   controllers: [AppController],
   providers: [AppService],

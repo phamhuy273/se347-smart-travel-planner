@@ -1,4 +1,4 @@
-import { placeService } from './place.service';
+import { getPublicTrip, type PublicTripDetail } from './explore.service';
 import type { SharedTripDay, SharedTripPlace } from '@/types/trip';
 
 function toNumber(value: unknown) {
@@ -14,10 +14,7 @@ function getCoordinates(latitude: unknown, longitude: unknown): SharedTripPlace[
   return [lng, lat];
 }
 
-export async function getSharedTripDays(id: string, signal: AbortSignal): Promise<SharedTripDay[]> {
-  const itinerary = await placeService.getTripItinerary(
-    id, { publicTripRead: true, signal },
-  );
+export function mapPublicTripDays(itinerary: Pick<PublicTripDetail, 'days'>): SharedTripDay[] {
   if (!Array.isArray(itinerary?.days)) throw new Error('Lịch trình có định dạng không hợp lệ.');
 
   return itinerary.days.map((day, index) => {
@@ -42,4 +39,9 @@ export async function getSharedTripDays(id: string, signal: AbortSignal): Promis
     }
     return { id: day.id, number: day.day_number ?? day.dayNumber ?? index + 1, date: day.date, places };
   }).sort((a, b) => a.number - b.number);
+}
+
+export async function getSharedTripDays(id: string, signal: AbortSignal): Promise<SharedTripDay[]> {
+  const trip = await getPublicTrip(id, { signal });
+  return mapPublicTripDays(trip);
 }
