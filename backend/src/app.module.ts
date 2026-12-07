@@ -9,6 +9,7 @@ import { TripsModule } from './modules/trips/trips.module';
 import { PlacesModule } from './modules/places/places.module';
 import { ChecklistsModule } from './modules/checklists/checklists.module';
 import { ExploreModule } from './modules/explore/explore.module';
+import { CollabModule } from './modules/collab/collab.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { ExploreModule } from './modules/explore/explore.module';
     PlacesModule,
     ChecklistsModule,
     ExploreModule,
+    CollabModule,
   ],
   controllers: [AppController],
   providers: [AppService],
