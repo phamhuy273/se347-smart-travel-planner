@@ -47,6 +47,15 @@ export const placeService = {
   // 4. Update Place Details
   async updatePlace(placeId: string, updates: Partial<PlaceItem>): Promise<PlaceItem> {
     const payload: Record<string, any> = {};
+    if (updates.placeName !== undefined && updates.placeName.trim()) {
+      payload.place_name = updates.placeName.trim();
+    }
+    if (updates.thumbnailUrl !== undefined) {
+      const trimmedUrl = updates.thumbnailUrl.trim();
+      if (/^https?:\/\/.+/i.test(trimmedUrl)) {
+        payload.thumbnail_url = trimmedUrl;
+      }
+    }
     if (updates.startTime !== undefined) payload.start_time = updates.startTime;
     if (updates.durationMinutes !== undefined) payload.duration_minutes = updates.durationMinutes;
     if (updates.notes !== undefined) payload.notes = updates.notes;

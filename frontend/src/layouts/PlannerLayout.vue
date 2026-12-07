@@ -130,7 +130,7 @@ const handleLogout = async () => {
       :style="{ backgroundImage: `url(${dashboardBg})` }"
     >
       <main
-        class="flex-1 min-w-0 relative z-10 bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-white/60 overflow-hidden flex flex-col"
+        class="flex-1 min-w-0 relative z-10 bg-white/[0.97] rounded-3xl shadow-2xl border border-white/60 overflow-hidden flex flex-col"
       >
         <router-view />
       </main>

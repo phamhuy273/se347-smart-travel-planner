@@ -21,7 +21,7 @@ export interface PlaceItem {
   durationMinutes?: number;
   notes?: string;
   orderIndex: number;
-  // Wanderlog & Foursquare Rich Details
+  // Wanderlog & Foursquare/OSM Rich Details
   rating?: number;
   reviewCount?: number;
   openNow?: boolean;
@@ -31,6 +31,8 @@ export interface PlaceItem {
   tips?: string[];
   phoneNumber?: string;
   website?: string;
+  cuisine?: string;
+  dataSource?: string;
   fsqId?: string;
 }
 
@@ -55,6 +57,7 @@ export interface SearchPlaceResult {
   fsqId?: string;
   photos?: string[];
   tips?: string[];
+  sourceLabel?: string;
 }
 
 export interface ReorderPlacePayload {

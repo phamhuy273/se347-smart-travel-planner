@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import {
   X,
   Star,
@@ -9,15 +9,14 @@ import {
   Globe,
   Navigation,
   Lightbulb,
-  Plus,
   Trash2,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Check,
+  Edit3,
 } from 'lucide-vue-next';
-import type { PlaceItem, PlaceCategory } from '@/types/planner.type';
+import type { PlaceItem } from '@/types/planner.type';
 import { usePlannerStore } from '@/stores/plannerStore';
 import { goongService } from '@/services/goong.service';
 
@@ -57,12 +56,15 @@ watch(
 );
 
 const allPhotos = computed(() => {
-  if (richData.value.photos && richData.value.photos.length > 0) {
-    return richData.value.photos;
-  }
+  const list: string[] = [];
   if (props.place?.thumbnailUrl) {
-    return [props.place.thumbnailUrl];
+    list.push(props.place.thumbnailUrl);
   }
+  if (richData.value.photos && richData.value.photos.length > 0) {
+    list.push(...richData.value.photos);
+  }
+  const unique = Array.from(new Set(list.filter(Boolean)));
+  if (unique.length > 0) return unique;
   return ['https://images.unsplash.com/photo-1528127269322-539801943592?w=800'];
 });
 
@@ -91,46 +93,72 @@ const copyAddress = async () => {
   setTimeout(() => (isCopied.value = false), 2000);
 };
 
+const isSavedInPlanner = computed(() => {
+  const id = props.place?.id;
+  if (!id) return false;
+  return (
+    plannerStore.days.some((d) => d.places.some((p) => p.id === id)) ||
+    plannerStore.unassignedPlaces.some((p) => p.id === id)
+  );
+});
+
 const handleRemove = () => {
   if (!props.place) return;
   plannerStore.removePlace(props.place.id);
   emit('close');
 };
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && props.isOpen) {
+    emit('close');
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
-  <!-- Wanderlog Place Detail Flyout Drawer -->
-  <Transition
-    enter-active-class="transition-all duration-300 ease-out"
-    enter-from-class="translate-x-full opacity-0"
-    enter-to-class="translate-x-0 opacity-100"
-    leave-active-class="transition-all duration-250 ease-in"
-    leave-from-class="translate-x-0 opacity-100"
-    leave-to-class="translate-x-full opacity-0"
-  >
-    <div
-      v-if="isOpen && place"
-      class="fixed right-0 top-0 bottom-0 z-40 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden"
+  <Teleport to="body">
+    <!-- Wanderlog Place Detail Flyout Drawer -->
+    <Transition
+      enter-active-class="transition-all duration-300 ease-out"
+      enter-from-class="translate-x-full opacity-0"
+      enter-to-class="translate-x-0 opacity-100"
+      leave-active-class="transition-all duration-250 ease-in"
+      leave-from-class="translate-x-0 opacity-100"
+      leave-to-class="translate-x-full opacity-0"
     >
-      <!-- Top Image Carousel -->
-      <div class="relative h-56 bg-slate-900 flex-shrink-0 group">
-        <img
-          :src="allPhotos[activePhotoIndex]"
-          :alt="place.placeName"
-          class="w-full h-full object-cover transition-opacity duration-300"
-        />
+      <div
+        v-if="isOpen && place"
+        class="fixed right-0 top-0 bottom-0 z-40 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden"
+      >
+        <!-- Top Image Carousel -->
+        <div class="relative h-56 bg-slate-900 flex-shrink-0 group">
+          <img
+            :src="allPhotos[activePhotoIndex]"
+            :alt="place.placeName"
+            class="w-full h-full object-cover transition-opacity duration-300"
+          />
 
-        <!-- Gradient Overlay -->
-        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30 pointer-events-none"></div>
+          <!-- Gradient Overlay -->
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/35 pointer-events-none"></div>
 
-        <!-- Close Button (X) -->
-        <button
-          type="button"
-          class="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-md text-white flex items-center justify-center transition shadow-md"
-          @click="emit('close')"
-        >
-          <X class="w-4 h-4" />
-        </button>
+          <!-- Close Button (X) -->
+          <button
+            type="button"
+            class="absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-slate-900/70 hover:bg-slate-900/95 backdrop-blur-md text-white border border-white/30 flex items-center justify-center transition shadow-lg cursor-pointer"
+            title="Đóng"
+            aria-label="Đóng thẻ chi tiết"
+            @click="emit('close')"
+          >
+            <X class="w-4 h-4" />
+          </button>
 
         <!-- Carousel Navigation Arrows -->
         <button
@@ -163,14 +191,14 @@ const handleRemove = () => {
           ></span>
         </div>
 
-        <!-- Top Left: Rating Badge -->
-        <div class="absolute bottom-3 left-4 flex items-center gap-2 z-10">
+        <!-- Top Left: Rating Badge (shown when real/curated rating exists) -->
+        <div v-if="richData.rating || place.rating" class="absolute bottom-3 left-4 flex items-center gap-2 z-10">
           <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 shadow-md">
             <Star class="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
-            <span>{{ richData.rating || 4.8 }}</span>
+            <span>{{ richData.rating || place.rating }}</span>
           </span>
-          <span class="text-xs font-semibold text-white/90 drop-shadow-sm">
-            ({{ (richData.reviewCount || 2400).toLocaleString() }} đánh giá)
+          <span v-if="richData.reviewCount" class="text-xs font-semibold text-white/90 drop-shadow-sm">
+            ({{ richData.reviewCount.toLocaleString() }} đánh giá)
           </span>
         </div>
       </div>
@@ -182,18 +210,29 @@ const handleRemove = () => {
           <h2 class="text-base font-black text-slate-900 leading-snug">
             {{ place.placeName }}
           </h2>
-          <p class="text-xs text-brand-blue font-bold mt-1 flex items-center gap-1">
-            <span class="inline-block w-2 h-2 rounded-full bg-brand-blue"></span>
-            <span>{{ place.category || 'Địa điểm du lịch' }}</span>
-          </p>
+          <div class="flex items-center flex-wrap gap-2 mt-1">
+            <p class="text-xs text-brand-blue font-bold flex items-center gap-1">
+              <span class="inline-block w-2 h-2 rounded-full bg-brand-blue"></span>
+              <span>{{ place.category || 'Địa điểm du lịch' }}</span>
+            </p>
+            <span
+              v-if="richData.cuisine"
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200"
+            >
+              {{ richData.cuisine.replace(/;/g, ', ') }}
+            </span>
+          </div>
         </div>
 
         <!-- Open Hours Status -->
         <div class="flex items-center gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
           <Clock class="w-4 h-4 text-emerald-600 flex-shrink-0" />
           <div class="min-w-0">
-            <p class="font-bold text-slate-800">
-              <span class="text-emerald-600 font-black">Đang mở cửa</span> • {{ richData.hoursDescription || '07:30 - 21:30' }}
+            <p v-if="richData.hoursDescription" class="font-bold text-slate-800">
+              <span class="text-emerald-600 font-black">Giờ mở cửa</span> • {{ richData.hoursDescription }}
+            </p>
+            <p v-else class="text-slate-500 font-medium">
+              {{ isLoading ? 'Đang tra cứu giờ mở cửa...' : 'Chưa có dữ liệu giờ mở cửa từ OSM/Foursquare' }}
             </p>
           </div>
         </div>
@@ -231,15 +270,15 @@ const handleRemove = () => {
 
         <!-- Highlights & Description -->
         <div class="pt-2 border-t border-slate-100">
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center justify-between gap-2 mb-2">
             <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
               Giới thiệu & Điểm nổi bật
             </h3>
             <span
-              v-if="richData.website?.includes('wikipedia.org')"
+              v-if="richData.dataSource"
               class="text-[9px] font-semibold text-sky-700 bg-sky-50 border border-sky-200/60 px-1.5 py-0.5 rounded flex items-center gap-1"
             >
-              <span>Nguồn: Wikipedia</span>
+              <span>Nguồn: {{ richData.dataSource }}</span>
             </span>
           </div>
           <p class="text-xs text-slate-600 leading-relaxed">
@@ -279,7 +318,7 @@ const handleRemove = () => {
       <div class="p-4 bg-slate-50 border-t border-slate-200/80 flex items-center gap-2 flex-shrink-0">
         <button
           type="button"
-          class="flex-1 py-2.5 px-3 rounded-2xl bg-brand-blue hover:bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+          class="flex-1 py-2.5 px-3 rounded-2xl bg-brand-blue hover:bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
           @click="openGoogleMaps"
         >
           <Navigation class="w-3.5 h-3.5" />
@@ -287,14 +326,27 @@ const handleRemove = () => {
         </button>
 
         <button
+          v-if="!plannerStore.isReadOnly && isSavedInPlanner"
           type="button"
-          class="p-2.5 rounded-2xl bg-white hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 transition shadow-2xs"
+          class="py-2.5 px-3 rounded-2xl bg-white hover:bg-blue-50 text-slate-700 hover:text-brand-blue border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition shadow-2xs cursor-pointer"
+          title="Đổi ảnh & chỉnh sửa thông tin"
+          @click="plannerStore.openPlaceEdit(place)"
+        >
+          <Edit3 class="w-3.5 h-3.5" />
+          <span>Đổi ảnh / Sửa</span>
+        </button>
+
+        <button
+          v-if="!plannerStore.isReadOnly"
+          type="button"
+          class="p-2.5 rounded-2xl bg-white hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 transition shadow-2xs cursor-pointer"
           title="Xóa địa điểm khỏi lịch trình"
           @click="handleRemove"
         >
           <Trash2 class="w-4 h-4" />
         </button>
       </div>
-    </div>
-  </Transition>
+      </div>
+    </Transition>
+  </Teleport>
 </template>

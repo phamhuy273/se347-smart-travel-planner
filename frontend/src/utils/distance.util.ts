@@ -54,3 +54,70 @@ export function calculateDistance(
     isWalking,
   };
 }
+
+export interface RoutePoint {
+  placeName?: string;
+  formattedAddress?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+function formatGoogleMapsPoint(point: RoutePoint): string {
+  if (
+    typeof point.latitude === 'number' &&
+    typeof point.longitude === 'number' &&
+    Number.isFinite(point.latitude) &&
+    Number.isFinite(point.longitude) &&
+    point.latitude !== 0 &&
+    point.longitude !== 0
+  ) {
+    return `${point.latitude},${point.longitude}`;
+  }
+  return [point.placeName, point.formattedAddress].filter(Boolean).join(' ').trim();
+}
+
+export function buildGoogleMapsSegmentUrl(
+  from: RoutePoint,
+  to: RoutePoint,
+  isWalking = false,
+): string {
+  const origin = formatGoogleMapsPoint(from);
+  const destination = formatGoogleMapsPoint(to);
+  if (!origin || !destination) return '';
+  const params = new URLSearchParams({
+    api: '1',
+    origin,
+    destination,
+    travelmode: isWalking ? 'walking' : 'driving',
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+export function buildGoogleMapsDayRouteUrl(places: RoutePoint[]): string {
+  if (!places || places.length === 0) return '';
+  const validPoints = places.map(formatGoogleMapsPoint).filter(Boolean);
+  if (validPoints.length === 0) return '';
+
+  if (validPoints.length === 1) {
+    const params = new URLSearchParams({
+      api: '1',
+      query: validPoints[0],
+    });
+    return `https://www.google.com/maps/search/?${params.toString()}`;
+  }
+
+  const origin = validPoints[0];
+  const destination = validPoints[validPoints.length - 1];
+  const waypoints = validPoints.slice(1, -1).slice(0, 9);
+
+  const params = new URLSearchParams({
+    api: '1',
+    origin,
+    destination,
+    travelmode: 'driving',
+  });
+  if (waypoints.length > 0) {
+    params.set('waypoints', waypoints.join('|'));
+  }
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { SearchPlaceResult, PlaceCategory, PlaceItem } from '@/types/planner.type';
+import { searchCoverPhotos } from './trip.service';
 
 // Goong API Key (Lấy miễn phí tại account.goong.io)
 const GOONG_API_KEY = import.meta.env.VITE_GOONG_API_KEY || '';
@@ -312,13 +313,186 @@ export function inferCategory(types?: string[], name?: string, address?: string)
   return 'OTHER';
 }
 
-function getRandomCategoryPhoto(category: PlaceCategory, seed: number): string {
+const CONTEXTUAL_PHOTO_RULES: Array<{ keywords: string[]; url: string }> = [
+  { keywords: ['pho', 'bun bo', 'bun cha', 'hu tieu', 'mi quang', 'bun rieu'], url: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800' },
+  { keywords: ['ca phe', 'cafe', 'coffee', 'espresso', 'tra sua', 'matcha'], url: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800' },
+  { keywords: ['banh mi', 'bakery', 'banh ngot', 'tiem banh'], url: 'https://images.unsplash.com/photo-1509722747041-616f39b57569?w=800' },
+  { keywords: ['hai san', 'oc', 'tom', 'cua', 'seafood'], url: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800' },
+  { keywords: ['lau', 'nuong', 'bbq', 'buffet'], url: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800' },
+  { keywords: ['com', 'nha hang', 'quan an', 'am thuc', 'bistro'], url: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800' },
+  { keywords: ['chua', 'den', 'mieu', 'thien vien', 'pagoda', 'temple'], url: 'https://images.unsplash.com/photo-1528127269322-539801943592?w=800' },
+  { keywords: ['bao tang', 'museum', 'di tich', 'hoang thanh', 'lang'], url: 'https://images.unsplash.com/photo-1566127444979-b3d2b654e3d7?w=800' },
+  { keywords: ['bien', 'bai tam', 'vinh', 'dao', 'beach'], url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800' },
+  { keywords: ['ho', 'song', 'thac', 'nui', 'deo', 'doi'], url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=800' },
+  { keywords: ['cho', 'cho dem', 'pho di bo'], url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800' },
+  { keywords: ['homestay', 'resort', 'villa', 'khach san', 'hotel'], url: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800' },
+  { keywords: ['san bay', 'ga ', 'ben xe', 'airport'], url: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=800' },
+];
+
+function getContextualPhoto(category: PlaceCategory, placeName: string, seed: number): string {
+  const norm = removeVietnameseTones(placeName || '');
+  for (const rule of CONTEXTUAL_PHOTO_RULES) {
+    if (rule.keywords.some((kw) => norm.includes(kw))) {
+      return rule.url;
+    }
+  }
   const pool = CATEGORY_STOCK_PHOTOS[category] || CATEGORY_STOCK_PHOTOS.OTHER;
   return pool[seed % pool.length];
 }
 
-// Memory cache for Goong Place Details to avoid repeat API hits
+// Memory cache & circuit-breakers for external enrichment providers
 const placeDetailCache = new Map<string, Partial<PlaceItem>>();
+let isFoursquareUnauthorized = false;
+let isUnsplashEndpointUnavailable = false;
+
+interface OsmVenueTags {
+  openingHours?: string;
+  phone?: string;
+  website?: string;
+  cuisine?: string;
+}
+
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+
+async function fetchOsmVenueTags(
+  lat: number,
+  lng: number,
+  placeName: string,
+): Promise<OsmVenueTags | null> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !placeName.trim()) return null;
+
+  const query = `[out:json][timeout:4];(node(around:55,${lat},${lng})[~"^(name|opening_hours|phone|contact:phone|website|contact:website|cuisine)$"~"."];way(around:55,${lat},${lng})[~"^(name|opening_hours|phone|contact:phone|website|contact:website|cuisine)$"~"."];);out tags 15;`;
+  const body = `data=${encodeURIComponent(query)}`;
+  const normTarget = removeVietnameseTones(placeName);
+
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await axios.post(endpoint, body, {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        timeout: 2500,
+      });
+      const elements: Array<{ tags?: Record<string, string> }> = res.data?.elements || [];
+      if (elements.length === 0) return null;
+
+      const candidates = elements
+        .map((el) => el.tags || {})
+        .filter((tags) => Boolean(tags.opening_hours || tags.phone || tags['contact:phone'] || tags.website || tags['contact:website'] || tags.cuisine));
+
+      if (candidates.length === 0) return null;
+
+      const bestMatch =
+        candidates.find((tags) => {
+          const normName = removeVietnameseTones(tags.name || '');
+          return normName && (normName.includes(normTarget) || normTarget.includes(normName));
+        }) || (candidates.length === 1 ? candidates[0] : null);
+
+      if (!bestMatch) return null;
+
+      return {
+        openingHours: bestMatch.opening_hours,
+        phone: bestMatch.phone || bestMatch['contact:phone'],
+        website: bestMatch.website || bestMatch['contact:website'],
+        cuisine: bestMatch.cuisine,
+      };
+    } catch {
+      // Fallback sang mirror tiếp theo khi Overpass quá tải
+    }
+  }
+  return null;
+}
+
+interface FoursquareDetailResult {
+  photos: string[];
+  rating?: number;
+  hours?: string;
+  phone?: string;
+  website?: string;
+  description?: string;
+  tips: string[];
+}
+
+async function fetchFoursquareDetail(
+  placeName: string,
+  lat: number,
+  lng: number,
+): Promise<FoursquareDetailResult | null> {
+  if (
+    isFoursquareUnauthorized ||
+    !FSQ_API_KEY ||
+    FSQ_API_KEY.trim().length <= 10 ||
+    FSQ_API_KEY.includes('your_')
+  ) {
+    return null;
+  }
+
+  try {
+    const res = await axios.get('https://api.foursquare.com/v3/places/search', {
+      params: {
+        query: placeName,
+        ll: `${lat},${lng}`,
+        radius: 1000,
+        limit: 1,
+        fields: 'fsq_id,name,rating,photos,description,hours,tel,website,tips',
+      },
+      headers: {
+        Authorization: FSQ_API_KEY,
+        Accept: 'application/json',
+      },
+      timeout: 3000,
+    });
+
+    const item = res.data?.results?.[0];
+    if (!item) return null;
+
+    const photos: string[] = Array.isArray(item.photos)
+      ? item.photos
+          .map((p: any) => (p?.prefix && p?.suffix ? `${p.prefix}800x600${p.suffix}` : ''))
+          .filter(Boolean)
+      : [];
+    const tips: string[] = Array.isArray(item.tips)
+      ? item.tips.map((t: any) => t?.text).filter(Boolean).slice(0, 3)
+      : [];
+
+    return {
+      photos,
+      rating: typeof item.rating === 'number' ? Number((item.rating / 2).toFixed(1)) : undefined,
+      hours: item.hours?.display,
+      phone: item.tel,
+      website: item.website,
+      description: item.description,
+      tips,
+    };
+  } catch (err: any) {
+    const status = err?.response?.status ?? err?.statusCode;
+    if (status === 401 || status === 403) {
+      isFoursquareUnauthorized = true;
+    }
+    return null;
+  }
+}
+
+async function fetchBackendUnsplashPhotos(query: string): Promise<string[]> {
+  if (isUnsplashEndpointUnavailable || !query.trim()) return [];
+  try {
+    const res: any = await searchCoverPhotos(query);
+    const photos = res?.data?.photos ?? res?.photos ?? [];
+    return Array.isArray(photos)
+      ? photos.map((p: any) => p?.regular || p?.thumb).filter(Boolean)
+      : [];
+  } catch (err: any) {
+    const status = err?.statusCode ?? err?.response?.status;
+    if (status === 404 || status === 401 || status === 403) {
+      isUnsplashEndpointUnavailable = true;
+    }
+    return [];
+  }
+}
 
 /**
  * Lấy mô tả chi tiết bài viết và hình ảnh từ Wikipedia tiếng Việt (Miễn phí, chuẩn 100%)
@@ -402,95 +576,231 @@ function generateSmartTips(category: PlaceCategory, _name: string): string[] {
   }
 }
 
+export interface SearchPlacesOptions {
+  destination?: string;
+  coordinates?: { lat: number; lng: number } | null;
+}
+
+const POI_TYPES = new Set([
+  'restaurant',
+  'cafe',
+  'food',
+  'bar',
+  'bakery',
+  'lodging',
+  'hotel',
+  'resort',
+  'tourist_attraction',
+  'museum',
+  'park',
+  'amusement_park',
+  'store',
+  'shopping_mall',
+  'establishment',
+  'point_of_interest',
+]);
+
+export function isShortGoogleMapsUrl(input: string): boolean {
+  const trimmed = input.trim();
+  return /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(trimmed);
+}
+
+export function parseGoogleMapsUrl(input: string): SearchPlaceResult | null {
+  const trimmed = input.trim();
+  if (!/^https?:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(trimmed)) {
+    return null;
+  }
+
+  // Prefer exact pin coords (!3dlat!4dlng), then camera center (/@lat,lng), then ?q=lat,lng
+  const pinMatch = trimmed.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const atMatch = trimmed.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  const qMatch = trimmed.match(/[?&](?:q|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+
+  const coordMatch = pinMatch || atMatch || qMatch;
+  if (!coordMatch) return null;
+
+  const lat = Number(coordMatch[1]);
+  const lng = Number(coordMatch[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return null;
+  }
+
+  let placeName = 'Địa điểm từ Google Maps';
+  const placeMatch = trimmed.match(/\/maps\/place\/([^/@?]+)/i);
+  if (placeMatch?.[1]) {
+    try {
+      placeName = decodeURIComponent(placeMatch[1].replace(/\+/g, ' ')).trim() || placeName;
+    } catch {
+      placeName = placeMatch[1].replace(/\+/g, ' ').trim() || placeName;
+    }
+  } else {
+    try {
+      const urlObj = new URL(trimmed);
+      const qParam = urlObj.searchParams.get('q');
+      if (qParam && !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(qParam.trim())) {
+        placeName = qParam.trim();
+      }
+    } catch {
+      // ignore URL parse error
+    }
+  }
+
+  const category = inferCategory([], placeName, '');
+  return {
+    id: `gmaps-${lat.toFixed(5)}-${lng.toFixed(5)}`,
+    placeName,
+    formattedAddress: `Tọa độ Google Maps (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+    latitude: lat,
+    longitude: lng,
+    thumbnailUrl: getContextualPhoto(category, placeName, Math.abs(Math.round(lat * 100))),
+    category,
+    description: `${placeName} được nhập trực tiếp từ đường dẫn Google Maps.`,
+    sourceLabel: 'Google Maps Link',
+  };
+}
+
+function isDaNangDestination(destination?: string): boolean {
+  if (!destination?.trim()) return true;
+  const norm = removeVietnameseTones(destination);
+  return norm.includes('da nang') || norm.includes('hoi an') || norm.includes('quang nam');
+}
+
+function isAddressLikeQuery(query: string): boolean {
+  const trimmed = query.trim();
+  return /^\d+[a-zA-Z0-9/-]*\s+\S+/.test(trimmed);
+}
+
 export const goongService = {
   /**
-   * 1. Smart Place Search (Goong.io Autocomplete + Curated Matches + Fallbacks)
+   * 1. Smart Place Search (Google Maps Link Parser + Goong.io Autocomplete with location bias + Curated + Fallbacks)
    */
-  async searchPlaces(query: string, signal?: AbortSignal): Promise<SearchPlaceResult[]> {
+  async searchPlaces(
+    query: string,
+    signal?: AbortSignal,
+    options?: SearchPlacesOptions,
+  ): Promise<SearchPlaceResult[]> {
     const rawQuery = query.trim();
     if (!rawQuery) return [];
 
+    // Step 0: Nếu người dùng dán trực tiếp URL Google Maps -> tách tên & tọa độ chính xác ngay
+    const parsedFromUrl = parseGoogleMapsUrl(rawQuery);
+    if (parsedFromUrl) {
+      return [parsedFromUrl];
+    }
+    if (isShortGoogleMapsUrl(rawQuery)) {
+      return [];
+    }
+
     const normQuery = removeVietnameseTones(rawQuery);
     const results: SearchPlaceResult[] = [];
-    const seenNames = new Set<string>();
+    const seenKeys = new Set<string>();
+    const biasCoords = options?.coordinates || null;
+    const isAddressQuery = isAddressLikeQuery(rawQuery);
 
-    // Step 1: Ưu tiên Curated Places phù hợp trước
-    const curatedMatches = DA_NANG_CURATED_PLACES.filter((p) => {
-      const normName = removeVietnameseTones(p.placeName || '');
-      const normAddr = removeVietnameseTones(p.formattedAddress || '');
-      const hasKw = p.keywords.some((kw) => {
-        const nKw = removeVietnameseTones(kw);
-        return nKw.includes(normQuery) || normQuery.includes(nKw);
+    // Step 1: Chỉ ưu tiên Da Nang Curated Places khi chuyến đi ở Đà Nẵng / Hội An
+    if (isDaNangDestination(options?.destination)) {
+      const curatedMatches = DA_NANG_CURATED_PLACES.filter((p) => {
+        const normName = removeVietnameseTones(p.placeName || '');
+        const normAddr = removeVietnameseTones(p.formattedAddress || '');
+        const hasKw = p.keywords.some((kw) => {
+          const nKw = removeVietnameseTones(kw);
+          return nKw.includes(normQuery) || normQuery.includes(nKw);
+        });
+        return normName.includes(normQuery) || normAddr.includes(normQuery) || hasKw;
       });
-      return normName.includes(normQuery) || normAddr.includes(normQuery) || hasKw;
-    });
 
-    curatedMatches.forEach((item, idx) => {
-      seenNames.add(item.placeName!.toLowerCase());
-      results.push({
-        id: `curated-${idx}-${Date.now()}`,
-        placeName: item.placeName || '',
-        formattedAddress: item.formattedAddress || '',
-        latitude: item.latitude || 16.06,
-        longitude: item.longitude || 108.22,
-        thumbnailUrl: item.photos?.[0] || getRandomCategoryPhoto(item.category || 'ATTRACTION', idx),
-        category: item.category || 'ATTRACTION',
-        rating: item.rating || 4.8,
-        description: item.description,
-        photos: item.photos,
-        tips: item.tips,
+      curatedMatches.forEach((item, idx) => {
+        const key = `${(item.placeName || '').toLowerCase()}|${(item.formattedAddress || '').toLowerCase()}`;
+        seenKeys.add(key);
+        results.push({
+          id: `curated-${idx}-${Date.now()}`,
+          placeName: item.placeName || '',
+          formattedAddress: item.formattedAddress || '',
+          latitude: item.latitude || 16.06,
+          longitude: item.longitude || 108.22,
+          thumbnailUrl: item.photos?.[0] || getContextualPhoto(item.category || 'ATTRACTION', item.placeName || '', idx),
+          category: item.category || 'ATTRACTION',
+          rating: item.rating || 4.8,
+          description: item.description,
+          photos: item.photos,
+          tips: item.tips,
+        });
       });
-    });
+    }
 
-    // Step 2: Tìm kiếm qua Goong.io Autocomplete API
+    // Step 2: Tìm kiếm qua Goong.io Autocomplete API (kèm location bias & giữ đủ các chi nhánh)
     const isGoongKeyValid = GOONG_API_KEY && GOONG_API_KEY.trim().length > 5 && !GOONG_API_KEY.includes('your_');
     if (isGoongKeyValid) {
       try {
+        const params: Record<string, any> = {
+          api_key: GOONG_API_KEY,
+          input: rawQuery,
+          limit: 10,
+          more_compound: true,
+        };
+        if (biasCoords) {
+          params.location = `${biasCoords.lat},${biasCoords.lng}`;
+          params.radius = 50000;
+        }
+
         const goongRes = await axios.get('https://rsapi.goong.io/Place/AutoComplete', {
-          params: {
-            api_key: GOONG_API_KEY,
-            input: rawQuery,
-            limit: 10,
-            more_compound: true,
-          },
+          params,
           signal,
         });
 
         const predictions = goongRes.data?.predictions || [];
+        const goongMapped: Array<SearchPlaceResult & { _isPoi: boolean }> = [];
+
         predictions.forEach((pred: any, idx: number) => {
           const mainText = pred.structured_formatting?.main_text || pred.description;
           const secondaryText = pred.structured_formatting?.secondary_text || pred.description;
+          const dedupKey = pred.place_id
+            ? `pid:${pred.place_id}`
+            : `${mainText.toLowerCase()}|${secondaryText.toLowerCase()}`;
 
-          if (seenNames.has(mainText.toLowerCase())) return;
-          seenNames.add(mainText.toLowerCase());
+          if (seenKeys.has(dedupKey)) return;
+          seenKeys.add(dedupKey);
 
+          const types: string[] = Array.isArray(pred.types) ? pred.types.map((t: string) => t.toLowerCase()) : [];
+          const isPoi = types.some((t) => POI_TYPES.has(t));
+          const isStreetAddr = types.includes('street_address') || types.includes('route') || types.includes('subpremise');
           const category = inferCategory(pred.types, mainText, secondaryText);
-          results.push({
+
+          goongMapped.push({
             id: pred.place_id,
-            fsqId: pred.place_id, // Lưu Goong place_id để lấy Detail
+            fsqId: pred.place_id,
             placeName: mainText,
             formattedAddress: secondaryText,
-            latitude: 16.06, // Tạm thời, sẽ cập nhật toạ độ chuẩn khi lấy detail
-            longitude: 108.22,
-            thumbnailUrl: getRandomCategoryPhoto(category, idx),
+            latitude: biasCoords?.lat ?? 16.06,
+            longitude: biasCoords?.lng ?? 108.22,
+            thumbnailUrl: getContextualPhoto(category, mainText, idx),
             category,
             rating: Number((4.5 + (idx % 5) * 0.1).toFixed(1)),
             description: `${mainText} - Địa điểm được đề xuất từ bản đồ Goong.io tại ${pred.compound?.province || 'Việt Nam'}.`,
+            sourceLabel: isPoi ? (isAddressQuery ? 'Địa điểm tại đây' : 'Địa điểm') : isStreetAddr ? 'Địa chỉ' : undefined,
+            _isPoi: isPoi,
           });
         });
+
+        // Khi tìm theo số nhà/đường, đẩy các POI (quán ăn/cà phê/cửa hàng) lên trước địa chỉ thuần túy
+        if (isAddressQuery) {
+          goongMapped.sort((a, b) => Number(b._isPoi) - Number(a._isPoi));
+        }
+
+        goongMapped.forEach(({ _isPoi, ...item }) => results.push(item));
       } catch (err: any) {
         if (axios.isCancel(err) || err.name === 'CanceledError') throw err;
         console.warn('Goong Autocomplete error, falling back...', err?.message);
       }
     }
 
-    // Step 3: Fallback qua Foursquare v3 nếu có key Foursquare
-    if (results.length < 5 && FSQ_API_KEY && FSQ_API_KEY.trim().length > 10 && !FSQ_API_KEY.includes('your_')) {
+    // Step 3: Fallback qua Foursquare v3 nếu có key hợp lệ và kết quả còn ít
+    if (!isFoursquareUnauthorized && results.length < 5 && FSQ_API_KEY && FSQ_API_KEY.trim().length > 10 && !FSQ_API_KEY.includes('your_')) {
       try {
         const fsqRes = await axios.get('https://api.foursquare.com/v3/places/search', {
           params: {
             query: rawQuery,
-            near: 'Da Nang, Vietnam',
+            near: options?.destination || 'Da Nang, Vietnam',
             radius: 30000,
             limit: 5,
             fields: 'fsq_id,name,location,categories,geocodes,rating,photos,description',
@@ -505,8 +815,10 @@ export const goongService = {
         const fsqItems = fsqRes.data?.results || [];
         fsqItems.forEach((item: any, idx: number) => {
           const name = item.name;
-          if (seenNames.has(name.toLowerCase())) return;
-          seenNames.add(name.toLowerCase());
+          const address = item.location?.formatted_address || item.location?.address || options?.destination || 'Việt Nam';
+          const dedupKey = `${name.toLowerCase()}|${address.toLowerCase()}`;
+          if (seenKeys.has(dedupKey)) return;
+          seenKeys.add(dedupKey);
 
           let photoUrl = '';
           if (item.photos && item.photos.length > 0) {
@@ -524,10 +836,10 @@ export const goongService = {
             id: `fsq-${item.fsq_id}`,
             fsqId: item.fsq_id,
             placeName: name,
-            formattedAddress: item.location?.formatted_address || item.location?.address || 'Đà Nẵng, Việt Nam',
-            latitude: item.geocodes?.main?.latitude || 16.06,
-            longitude: item.geocodes?.main?.longitude || 108.22,
-            thumbnailUrl: photoUrl || getRandomCategoryPhoto(cat, idx),
+            formattedAddress: address,
+            latitude: item.geocodes?.main?.latitude || biasCoords?.lat || 16.06,
+            longitude: item.geocodes?.main?.longitude || biasCoords?.lng || 108.22,
+            thumbnailUrl: photoUrl || getContextualPhoto(cat, name, idx),
             category: cat,
             rating: item.rating ? Number((item.rating / 2).toFixed(1)) : 4.5,
             description: item.description,
@@ -535,6 +847,10 @@ export const goongService = {
         });
       } catch (err: any) {
         if (axios.isCancel(err) || err.name === 'CanceledError') throw err;
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          isFoursquareUnauthorized = true;
+        }
       }
     }
 
@@ -544,8 +860,8 @@ export const goongService = {
         const photonRes = await axios.get('https://photon.komoot.io/api/', {
           params: {
             q: rawQuery,
-            lat: 16.06,
-            lon: 108.22,
+            lat: biasCoords?.lat ?? 16.06,
+            lon: biasCoords?.lng ?? 108.22,
             limit: 6,
           },
           signal,
@@ -555,29 +871,32 @@ export const goongService = {
         features.forEach((feat: any, idx: number) => {
           const prop = feat.properties;
           const name = prop.name;
-          if (!name || seenNames.has(name.toLowerCase())) return;
+          if (!name) return;
 
           const coords = feat.geometry?.coordinates;
           if (!coords || coords.length < 2) return;
           const [lon, lat] = coords;
 
-          const addrParts = [prop.housenumber, prop.street, prop.district, prop.city || 'Đà Nẵng', prop.country]
+          const addrParts = [prop.housenumber, prop.street, prop.district, prop.city || options?.destination || 'Việt Nam', prop.country]
             .filter(Boolean)
             .join(', ');
 
+          const dedupKey = `${name.toLowerCase()}|${addrParts.toLowerCase()}`;
+          if (seenKeys.has(dedupKey)) return;
+          seenKeys.add(dedupKey);
+
           const cat = inferCategory([], name, addrParts);
-          seenNames.add(name.toLowerCase());
 
           results.push({
             id: `osm-${prop.osm_id || idx}-${Date.now()}`,
             placeName: name,
-            formattedAddress: addrParts || 'Đà Nẵng, Việt Nam',
+            formattedAddress: addrParts || 'Việt Nam',
             latitude: lat,
             longitude: lon,
-            thumbnailUrl: getRandomCategoryPhoto(cat, idx),
+            thumbnailUrl: getContextualPhoto(cat, name, idx),
             category: cat,
             rating: Number((4.3 + (idx % 6) * 0.1).toFixed(1)),
-            description: `${name} được ghi nhận tại ${prop.city || 'Việt Nam'}.`,
+            description: `${name} được ghi nhận tại ${prop.city || options?.destination || 'Việt Nam'}.`,
           });
         });
       } catch (err: any) {
@@ -591,12 +910,19 @@ export const goongService = {
   /**
    * 2. Lấy thông tin chi tiết đầy đủ (Goong.io Place Detail API)
    */
-  async getPlaceDetails(place: PlaceItem | SearchPlaceResult): Promise<Partial<PlaceItem>> {
+  async getPlaceDetails(
+    place: PlaceItem | SearchPlaceResult,
+    options?: { skipWiki?: boolean },
+  ): Promise<Partial<PlaceItem>> {
     const placeId = place.fsqId || place.id;
+    const skipWiki = Boolean(options?.skipWiki);
 
-    // Check memory cache
+    // Check memory cache (only hit cache directly when full wiki detail isn't needed or already enriched)
     if (placeDetailCache.has(placeId)) {
-      return placeDetailCache.get(placeId)!;
+      const cached = placeDetailCache.get(placeId)!;
+      if (skipWiki || cached.website !== undefined || cached.description) {
+        return cached;
+      }
     }
 
     // 1. Khớp với Curated Database nếu có tên tương đồng (Đà Nẵng & Hội An)
@@ -626,7 +952,9 @@ export const goongService = {
 
     const isGoongKeyValid = GOONG_API_KEY && GOONG_API_KEY.trim().length > 5 && !GOONG_API_KEY.includes('your_');
 
-    // 2. Lấy toạ độ và thông tin chuẩn từ Goong.io Place Detail API
+    // 2. Lấy toạ độ và thông tin chuẩn từ Goong.io Place Detail API (chỉ gọi khi có Goong place_id thật, không gọi bằng UUID DB)
+    const goongPlaceId =
+      place.fsqId && !place.fsqId.startsWith('fsq-') ? place.fsqId : null;
     let goongLat = place.latitude || 16.06;
     let goongLng = place.longitude || 108.22;
     let goongAddress = place.formattedAddress || '';
@@ -634,13 +962,14 @@ export const goongService = {
     let goongCategory = place.category || 'ATTRACTION';
     const goongPhotos: string[] = [];
 
-    if (isGoongKeyValid && placeId && !placeId.startsWith('curated-') && !placeId.startsWith('osm-') && !placeId.startsWith('fsq-')) {
+    if (isGoongKeyValid && goongPlaceId) {
       try {
         const res = await axios.get('https://rsapi.goong.io/Place/Detail', {
           params: {
             api_key: GOONG_API_KEY,
-            place_id: placeId,
+            place_id: goongPlaceId,
           },
+          timeout: skipWiki ? 1500 : 4000,
         });
 
         const detail = res.data?.result;
@@ -663,26 +992,52 @@ export const goongService = {
       }
     }
 
-    // 3. Tự động lấy bài viết giới thiệu & hình ảnh thực tế từ Wikipedia tiếng Việt
-    const wikiData = await fetchWikipediaSummary(goongName);
+    // 3. Làm giàu song song từ Wikipedia + OpenStreetMap Overpass + Foursquare + Unsplash (chỉ gọi khi xem chi tiết)
+    let wikiData: Awaited<ReturnType<typeof fetchWikipediaSummary>> = null;
+    let osmTags: OsmVenueTags | null = null;
+    let fsqDetail: FoursquareDetailResult | null = null;
+    let unsplashPhotos: string[] = [];
 
-    // Xử lý ảnh: ưu tiên ảnh Wikipedia thực tế + ảnh Goong + stock photo dự phòng
+    if (!skipWiki) {
+      const [wikiRes, osmRes, fsqRes, unsplashRes] = await Promise.allSettled([
+        fetchWikipediaSummary(goongName),
+        fetchOsmVenueTags(goongLat, goongLng, goongName),
+        fetchFoursquareDetail(goongName, goongLat, goongLng),
+        fetchBackendUnsplashPhotos(goongName),
+      ]);
+      wikiData = wikiRes.status === 'fulfilled' ? wikiRes.value : null;
+      osmTags = osmRes.status === 'fulfilled' ? osmRes.value : null;
+      fsqDetail = fsqRes.status === 'fulfilled' ? fsqRes.value : null;
+      unsplashPhotos = unsplashRes.status === 'fulfilled' ? unsplashRes.value : [];
+    }
+
+    // Xử lý ảnh: ưu tiên ảnh user tự đặt > Foursquare thật > Wikipedia thật > Goong > Unsplash theo từ khóa > ảnh ngữ cảnh
+    const contextualPhoto = getContextualPhoto(goongCategory, goongName, goongName.length);
     const stockPhotos = CATEGORY_STOCK_PHOTOS[goongCategory] || CATEGORY_STOCK_PHOTOS.OTHER;
     const finalPhotos: string[] = [];
+    if (place.thumbnailUrl) finalPhotos.push(place.thumbnailUrl);
+    if (fsqDetail?.photos?.length) finalPhotos.push(...fsqDetail.photos);
     if (wikiData?.photoUrl) finalPhotos.push(wikiData.photoUrl);
     if (goongPhotos.length > 0) finalPhotos.push(...goongPhotos);
-    if (place.thumbnailUrl) finalPhotos.push(place.thumbnailUrl);
+    if (unsplashPhotos.length > 0) finalPhotos.push(...unsplashPhotos);
+    finalPhotos.push(contextualPhoto);
     stockPhotos.forEach((p) => finalPhotos.push(p));
     const uniquePhotos = Array.from(new Set(finalPhotos.filter(Boolean))).slice(0, 5);
 
-    // Mô tả: Ưu tiên trích dẫn bách khoa toàn thư Wikipedia, nếu không có thì tự sinh câu tự nhiên
-    const description = wikiData?.extract || (
-      goongCategory === 'RESTAURANT'
-        ? `${goongName} là địa điểm ẩm thực nổi bật tại ${goongAddress || 'Việt Nam'}. Quán phục vụ nhiều món ăn thơm ngon, thu hút đông đảo thực khách và khách du lịch ghé thưởng thức.`
+    const cuisineNote = osmTags?.cuisine ? ` Ẩm thực: ${osmTags.cuisine.replace(/;/g, ', ')}.` : '';
+    const description =
+      wikiData?.extract ||
+      fsqDetail?.description ||
+      (goongCategory === 'RESTAURANT'
+        ? `${goongName} là địa điểm ẩm thực tại ${goongAddress || 'Việt Nam'}.${cuisineNote}`
         : goongCategory === 'HOTEL'
-        ? `${goongName} tọa lạc tại ${goongAddress || 'Việt Nam'}, sở hữu vị trí thuận tiện để di chuyển đến các điểm tham quan cùng dịch vụ lưu trú tiện nghi, thoải mái.`
-        : `${goongName} là điểm tham quan hấp dẫn tọa lạc tại ${goongAddress || 'Việt Nam'}. Đây là tọa độ check-in yêu thích của nhiều du khách khi khám phá thành phố.`
-    );
+          ? `${goongName} tọa lạc tại ${goongAddress || 'Việt Nam'}, thuận tiện di chuyển tới các điểm tham quan.`
+          : `${goongName} là điểm dừng chân tọa lạc tại ${goongAddress || 'Việt Nam'}.`);
+
+    const dataSources: string[] = [];
+    if (fsqDetail) dataSources.push('Foursquare');
+    if (wikiData) dataSources.push('Wikipedia');
+    if (osmTags) dataSources.push('OpenStreetMap');
 
     const parsedData: Partial<PlaceItem> = {
       placeName: goongName,
@@ -690,17 +1045,20 @@ export const goongService = {
       latitude: goongLat,
       longitude: goongLng,
       category: goongCategory,
-      rating: place.rating || 4.7,
-      reviewCount: 280,
-      openNow: true,
-      hoursDescription: goongCategory === 'RESTAURANT' ? '08:00 - 22:30 hàng ngày' : '07:30 - 21:00 hàng ngày',
+      rating: fsqDetail?.rating ?? place.rating,
+      hoursDescription: osmTags?.openingHours || fsqDetail?.hours,
+      phoneNumber: osmTags?.phone || fsqDetail?.phone,
+      website: osmTags?.website || fsqDetail?.website || wikiData?.pageUrl || undefined,
+      cuisine: osmTags?.cuisine,
+      dataSource: dataSources.join(' • ') || undefined,
       description,
       photos: uniquePhotos,
-      tips: generateSmartTips(goongCategory, goongName),
-      website: wikiData?.pageUrl || undefined,
+      tips: fsqDetail?.tips?.length ? fsqDetail.tips : generateSmartTips(goongCategory, goongName),
     };
 
-    placeDetailCache.set(placeId, parsedData);
+    if (!skipWiki) {
+      placeDetailCache.set(placeId, parsedData);
+    }
     return parsedData;
   },
 

@@ -1,3 +1,23 @@
+export type TripRole = 'OWNER' | 'EDITOR' | 'VIEWER';
+export type AssignableTripRole = 'EDITOR' | 'VIEWER';
+export type TripVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
+
+export interface TripMember {
+  userId: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+  role: TripRole;
+  joinedAt: string | null;
+}
+
+export interface TripInvite {
+  id: string;
+  role: AssignableTripRole;
+  expiresAt: string;
+  isActive: boolean;
+  token?: string;
+}
+
 export interface Trip {
   id?: string;
   title: string;
@@ -8,7 +28,8 @@ export interface Trip {
   destination?: string;
   author?: string;
   owner_id?: string;
-  my_role?: 'OWNER' | 'EDITOR' | 'VIEWER' | null;
+  my_role?: TripRole | null;
+  currentUserRole?: TripRole | null;
   members_count?: number;
   owner?: {
     id: string;
@@ -22,7 +43,7 @@ export interface Trip {
   start_date?: string;
   end_date?: string;
   description?: string;
-  visibility?: 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
+  visibility?: TripVisibility;
   _count?: {
     days?: number;
     place_items?: number;
@@ -39,7 +60,7 @@ export interface CreateTripPayload {
   end_date: string;
   description?: string;
   cover_image_url?: string;
-  visibility?: 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
+  visibility?: TripVisibility;
 }
 
 export interface UnsplashPhoto {
