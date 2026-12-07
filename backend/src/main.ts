@@ -41,12 +41,7 @@ async function bootstrap() {
   // 5. Swagger Interactive UI Documentation (Xem & Test API trực quan trên web)
   const swaggerConfig = new DocumentBuilder()
     .setTitle('TripPlanner (Wanderflow) API - Module 3')
-    .setDescription(
-      '🌟 Giao diện trực quan kiểm thử tương tác API hệ thống Lập lịch trình & Bản đồ Mapbox (SE347)\n\n' +
-        '💡 HƯỚNG DẪN BẤM TEST DỄ DÀNG CHO BẠN:\n' +
-        '• Khi đang ở môi trường phát triển (Local Dev), hệ thống đã bật chế độ hỗ trợ kiểm thử: bạn có thể bấm "Try it out" ➔ "Execute" trực tiếp trên bất kỳ API nào bên dưới!\n' +
-        '• Hoặc bấm vào nút "Authorize" (hình ổ khóa 🔓 ở góc trên bên phải) và nhập chữ "test" để kích hoạt quyền Chủ chuyến đi (Owner) thử nghiệm.',
-    )
+    .setDescription('Đăng nhập bằng tài khoản thử nghiệm và dùng JWT đã cấp trong mục Authorize.')
     .setVersion('1.0')
     .addBearerAuth(
       {

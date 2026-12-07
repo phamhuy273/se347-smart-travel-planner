@@ -55,6 +55,14 @@ export class TripsController {
     return this.tripsService.findOne(userId, tripId);
   }
 
+  @Post(':id/days')
+  async addDay(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) tripId: string,
+  ) {
+    return this.tripsService.addDay(userId, tripId);
+  }
+
   @Patch(':id')
   async update(
     @CurrentUser('id') userId: string,

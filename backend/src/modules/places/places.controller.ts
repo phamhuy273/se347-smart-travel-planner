@@ -20,12 +20,15 @@ import {
 import { UserRole } from '@prisma/client';
 import { PlacesService } from './places.service';
 import { CreatePlaceDto, UpdatePlaceDto, ReorderPlaceDto } from './dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TripRoleGuard } from './guards/trip-role.guard';
 import { TripRoles } from './decorators/trip-roles.decorator';
 import { TrimmedUUIDPipe } from '../../common/pipes/trimmed-uuid.pipe';
 
 @ApiTags('Module 3: Lập Lịch Trình Kéo Thả & Bản Đồ Mapbox')
 @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller()
 export class PlacesController {
   constructor(private readonly placesService: PlacesService) {}
@@ -62,15 +65,13 @@ export class PlacesController {
 
   /**
    * API Lấy toàn bộ lịch trình chuyến đi (cây dữ liệu các ngày + địa điểm đã sắp xếp + kho lưu tạm).
-   * Yêu cầu quyền: OWNER, EDITOR hoặc VIEWER của chuyến đi.
+   * Thành viên xem đầy đủ; người đã đăng nhập xem bản chia sẻ nếu chuyến cho phép.
    */
   @Get('trips/:tripId/itinerary')
-  @UseGuards(TripRoleGuard)
-  @TripRoles(UserRole.OWNER, UserRole.EDITOR, UserRole.VIEWER)
   @ApiOperation({
     summary: '2. Lấy toàn bộ cây dữ liệu lịch trình chuyến đi (Timeline Canvas & Bản đồ Mapbox)',
     description:
-      'Trả về danh sách tất cả các ngày (Day 1, Day 2...) chứa các địa điểm đã sắp xếp thứ tự 1-2-3 theo order_index tăng dần, và mảng unassigned_places cho Kho lưu tạm. Frontend dùng dữ liệu này để đổ ra các cột kéo thả và vẽ tuyến đường Polyline trên Mapbox GL JS.',
+      'Trả về danh sách tất cả các ngày (Day 1, Day 2...) chứa các địa điểm đã sắp xếp thứ tự 1-2-3 theo order_index tăng dần, và mảng unassigned_places cho Kho lưu tạm. Người ngoài đã đăng nhập xem bản chỉ đọc của chuyến PUBLIC/UNLISTED; ghi chú, giờ, thời lượng và kho lưu tạm được che.',
   })
   @ApiParam({
     name: 'tripId',
@@ -81,8 +82,11 @@ export class PlacesController {
   @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ApiResponse({ status: 403, description: 'Không có quyền truy cập chuyến đi này' })
   @ApiResponse({ status: 404, description: 'Chuyến đi không tồn tại' })
-  async getTripItinerary(@Param('tripId', new TrimmedUUIDPipe()) tripId: string) {
-    return this.placesService.getTripItinerary(tripId);
+  async getTripItinerary(
+    @Param('tripId', new TrimmedUUIDPipe()) tripId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.placesService.getTripItinerary(tripId, userId);
   }
 
   /**

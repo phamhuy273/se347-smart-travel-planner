@@ -44,7 +44,7 @@ ensureParamTypes(AuthService, [PrismaService, JwtService, MailService]);
 ensureParamTypes(AuthController, [AuthService]);
 ensureParamTypes(PlacesService, [PrismaService]);
 ensureParamTypes(PlacesController, [PlacesService]);
-ensureParamTypes(TripRoleGuard, [Reflector, PrismaService, JwtService, ConfigService]);
+ensureParamTypes(TripRoleGuard, [Reflector, PrismaService]);
 ensureMethodParamTypes(ChecklistsController.prototype, 'findAll', [
   String,
   GetChecklistsQueryDto,
@@ -92,13 +92,7 @@ describe('ChecklistsController (HTTP & Guards)', () => {
           Promise.resolve(usersById[where.id] ?? null),
         ),
       },
-      trip: {
-        findUnique: vi.fn(),
-        findFirst: vi.fn(),
-      },
-      tripMember: {
-        findUnique: vi.fn(),
-      },
+      trip: { findFirst: vi.fn() },
       tripChecklist: {
         findMany: vi.fn(),
         findFirst: vi.fn(),
@@ -150,18 +144,20 @@ describe('ChecklistsController (HTTP & Guards)', () => {
     mockPrisma.user.findUnique.mockImplementation(({ where }: any) =>
       Promise.resolve(usersById[where.id] ?? null),
     );
-    mockPrisma.trip.findUnique.mockResolvedValue({
-      id: tripId,
-      owner_id: ownerId,
-      visibility: TripVisibility.PUBLIC,
-      is_deleted: false,
-    });
-    mockPrisma.trip.findFirst.mockResolvedValue({ id: tripId });
-    mockPrisma.tripMember.findUnique.mockImplementation(({ where }: any) => {
-      const uid = where.trip_id_user_id?.user_id;
-      if (uid === editorId) return Promise.resolve({ role: UserRole.EDITOR });
-      if (uid === viewerId) return Promise.resolve({ role: UserRole.VIEWER });
-      return Promise.resolve(null);
+    mockPrisma.trip.findFirst.mockImplementation(async ({ where, select }) => {
+      if (where.id !== tripId || where.is_deleted !== false) return null;
+
+      const userId = select.members?.where.user_id;
+      const role = userId === editorId
+        ? UserRole.EDITOR
+        : userId === viewerId ? UserRole.VIEWER : null;
+
+      return {
+        id: tripId,
+        owner_id: ownerId,
+        visibility: TripVisibility.PUBLIC,
+        members: role ? [{ role }] : [],
+      };
     });
     mockPrisma.tripChecklist.findMany.mockResolvedValue([
       { id: itemId, trip_id: tripId, item_name: 'Hộ chiếu', category: 'DOCUMENTS', is_checked: false, order_index: 0 },
