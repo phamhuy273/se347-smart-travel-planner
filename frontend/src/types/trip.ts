@@ -32,6 +32,8 @@ export interface Trip {
   days?: Array<{ id: string; trip_id: string; day_number: number; date: string }>;
 }
 
+export type PublicTrip = Trip & { id: string; visibility: 'PUBLIC' };
+
 export interface CreateTripPayload {
   title: string;
   destination: string;
@@ -40,6 +42,25 @@ export interface CreateTripPayload {
   description?: string;
   cover_image_url?: string;
   visibility?: 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
+}
+
+export interface SharedTripPlace {
+  id: string;
+  name: string;
+  address?: string;
+  thumbnail?: string;
+  category?: string;
+  startTime?: string;
+  durationMinutes?: number;
+  coordinates?: [number, number];
+  orderIndex?: number;
+}
+
+export interface SharedTripDay {
+  id: string;
+  number: number;
+  date: string;
+  places: SharedTripPlace[];
 }
 
 export interface UnsplashPhoto {

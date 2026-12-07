@@ -1,12 +1,36 @@
-import apiClient from './api.client';
+import apiClient, { type PublicTripReadOptions } from './api.client';
 import axios from 'axios';
 import type { PlaceItem, SearchPlaceResult, ReorderPlacePayload } from '@/types/planner.type';
 
+interface ItineraryPlace extends Partial<PlaceItem> {
+  id: string;
+  trip_day_id?: string | null;
+  place_name?: string;
+  formatted_address?: string;
+  thumbnail_url?: string;
+  start_time?: string;
+  duration_minutes?: number;
+  order_index?: number | string;
+}
+
+interface TripItinerary {
+  days?: Array<{
+    id: string;
+    day_number?: number;
+    dayNumber?: number;
+    date: string;
+    place_items?: ItineraryPlace[];
+    places?: ItineraryPlace[];
+  }>;
+}
+
 export const placeService = {
   // 1. Fetch Full Itinerary (các ngày, địa điểm đã sắp xếp, kho lưu tạm)
-  async getTripItinerary(tripId: string) {
-    const response: any = await apiClient.get(`/trips/${tripId}/itinerary`);
-    return response?.data || response;
+  async getTripItinerary(tripId: string, options?: PublicTripReadOptions): Promise<TripItinerary> {
+    const response = await apiClient.get<unknown, TripItinerary | { data: TripItinerary }>(
+      `/trips/${encodeURIComponent(tripId)}/itinerary`, options,
+    );
+    return response && typeof response === 'object' && 'data' in response ? response.data : response;
   },
 
   // 2. Search places via Mapbox / Backend with AbortSignal support
