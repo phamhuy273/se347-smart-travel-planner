@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import MainLayout from '@/layouts/MainLayout.vue';
 import PlannerLayout from '@/layouts/PlannerLayout.vue';
+import { ensureSession, getSafeRedirect, hasActiveSession } from '@/services/api.client';
 
 const routes: Array<RouteRecordRaw> = [
   // 1. Public Routes
@@ -32,22 +33,41 @@ const routes: Array<RouteRecordRaw> = [
     name: 'VerifyEmail',
     component: () => import('@/views/auth/VerifyEmailView.vue'),
   },
+  {
+    path: '/share/:id',
+    name: 'SharedTrip',
+    component: () => import('@/views/trips/SharedTripView.vue'),
+    meta: { optionalAuth: true },
+  },
 
   // 2. Main Layout Routes (Màn 4 Dashboard & Màn 5 Chuyến đi)
   {
     path: '/',
     component: MainLayout,
-    meta: { requiresAuth: true },
     children: [
       {
         path: 'dashboard',
         name: 'Dashboard',
         component: () => import('@/views/dashboard/DashboardView.vue'),
+        meta: { requiresAuth: true },
       },
       {
         path: 'trips',
         name: 'MyTrips',
         component: () => import('@/views/trips/MyTripsView.vue'),
+        meta: { requiresAuth: true },
+      },
+      {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/ProfileView.vue'),
+        meta: { requiresAuth: true },
+      },
+      {
+        path: 'explore',
+        name: 'Explore',
+        component: () => import('@/views/explore/ExploreView.vue'),
+        meta: { optionalAuth: true },
       },
     ],
   },
@@ -84,25 +104,32 @@ const router = createRouter({
 });
 
 // Navigation Guards (SW-11: Auth Protection)
-router.beforeEach((to, _from, next) => {
-  const token = localStorage.getItem('access_token');
+router.beforeEach(async (to) => {
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
   const guestOnly = to.matched.some((record) => record.meta.guestOnly);
+  const isLanding = to.path === '/';
+  const hasSession =
+    requiresAuth || guestOnly || isLanding || to.meta.optionalAuth
+      ? await ensureSession()
+      : hasActiveSession();
 
-  if (requiresAuth && !token) {
+  if (requiresAuth && !hasSession) {
     // Chưa đăng nhập mà truy cập trang bảo vệ -> redirect về login kèm redirect query
-    return next({
+    return {
       path: '/login',
-      query: { redirect: to.fullPath },
-    });
+      query: { redirect: getSafeRedirect(to.fullPath) },
+    };
   }
 
-  if (guestOnly && token) {
-    // Đã đăng nhập rồi mà vào login/register/forgot-password -> redirect vào dashboard
-    return next('/dashboard');
+  if (guestOnly && hasSession) {
+    // Đã đăng nhập rồi mà vào login/register/forgot-password -> redirect theo query hợp lệ hoặc dashboard
+    const target = getSafeRedirect(to.query.redirect);
+    const resolved = router.resolve(target);
+    if (resolved.matched.some((record) => record.meta.guestOnly)) {
+      return '/dashboard';
+    }
+    return target;
   }
-
-  next();
 });
 
 export default router;
