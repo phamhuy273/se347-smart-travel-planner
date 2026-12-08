@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth.store';
 import {
@@ -13,6 +13,7 @@ import {
   Moon,
   LogOut,
   ChevronDown,
+  UserRound,
 } from 'lucide-vue-next';
 import dashboardBg from '@/assets/backgrounds/dashboard-bg.png';
 import sidebarBg from '@/assets/backgrounds/sidebar-bg.png';
@@ -22,6 +23,7 @@ const router = useRouter();
 const route = useRoute();
 
 const showUserMenu = ref(false);
+watch(() => route.path, () => { showUserMenu.value = false; });
 const searchQuery = ref('');
 const sidebarCollapsed = ref(false);
 const lastMainScrollTop = ref(0);
@@ -44,6 +46,8 @@ const handleMainScroll = (event: Event) => {
 const authStore = useAuthStore();
 const userName = computed(() => authStore.displayName);
 const userEmail = computed(() => authStore.user?.email ?? '');
+const avatarUrl = computed(() => authStore.user?.avatar_url || authStore.user?.avatarUrl);
+const initials = computed(() => userName.value.trim().split(/\s+/).slice(-2).map((part) => part[0]).join('').toUpperCase());
 
 const menuItems = [
   { name: 'Trang chủ', path: '/dashboard', icon: Home },
@@ -52,8 +56,8 @@ const menuItems = [
   { name: 'Bản đồ thế giới', path: '/map', icon: Globe },
 ];
 
-const handleLogout = () => {
-  authStore.logout();
+const handleLogout = async () => {
+  await authStore.logout();
   router.push('/login');
 };
 </script>
@@ -61,14 +65,14 @@ const handleLogout = () => {
 <template>
   <div class="flex flex-col h-screen w-screen overflow-hidden font-sans select-none">
     <!-- 1. TOPBAR (Chuẩn 100% Figma: Logo TripPlanner, Search Pill with Filter icon, Moon, Bell, Pham Huy) -->
-    <header class="h-12 bg-white border-b border-slate-200/80 px-9 flex items-center justify-between shadow-sm z-30 flex-shrink-0">
+    <header class="h-12 bg-white border-b border-slate-200/80 px-3 sm:px-9 flex items-center justify-between shadow-sm z-30 flex-shrink-0">
       <!-- Brand Logo -->
       <div class="flex items-center gap-2 cursor-pointer" @click="router.push('/dashboard')">
         <img :src="tripPlannerLogo" alt="TripPlanner" class="h-[26px] w-auto transition hover:opacity-80" />
       </div>
 
       <!-- Center: Pill Search Bar with Sliders/Filter icon -->
-      <div class="relative w-full max-w-xs mx-6">
+      <div class="relative hidden w-full max-w-xs mx-6 sm:block">
         <div class="relative flex items-center">
           <Search class="w-4 h-4 text-slate-400 absolute left-4 pointer-events-none" />
           <input
@@ -106,35 +110,35 @@ const handleLogout = () => {
         </button>
 
         <!-- User Profile Pill Button (Figma Pham Huy) -->
-        <div class="relative">
+        <div class="relative" @keydown.escape="showUserMenu = false">
           <button
-            class="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 transition focus:outline-none"
-            @click="showUserMenu = !showUserMenu"
+            class="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 transition focus-visible:ring-2 focus-visible:ring-teal-600"
+            aria-label="Tài khoản" :aria-expanded="showUserMenu" @click="showUserMenu = !showUserMenu"
           >
             <div class="w-7 h-7 rounded-full bg-[#0D9488] text-white flex items-center justify-center font-bold text-xs ring-2 ring-emerald-500/20">
-              PH
+              <img v-if="avatarUrl" :src="avatarUrl" alt="" class="h-full w-full rounded-full object-cover" />
+              <span v-else>{{ initials }}</span>
             </div>
             <span class="text-xs font-bold text-slate-800 hidden sm:inline">{{ userName }}</span>
             <ChevronDown class="w-3.5 h-3.5 text-slate-400" />
           </button>
 
-          <!-- Dropdown Menu -->
-          <div
-            v-if="showUserMenu"
-            class="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-          >
-            <div class="px-4 py-2 border-b border-slate-100">
-              <p class="text-[11px] text-slate-400">Đăng nhập với</p>
-              <p class="text-xs font-bold text-slate-900 truncate">{{ userEmail }}</p>
+          <Transition name="account-menu">
+            <div v-if="showUserMenu" class="absolute right-0 z-50 mt-2 w-52 rounded-2xl border border-slate-100 bg-white py-1.5 shadow-xl">
+              <div class="border-b border-slate-100 px-4 py-2">
+                <p class="text-[11px] text-slate-500">Đăng nhập với</p>
+                <p class="truncate text-xs font-bold text-slate-900">{{ userEmail }}</p>
+              </div>
+              <RouterLink to="/profile" class="flex w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-teal-50" @click="showUserMenu = false">
+                <UserRound class="h-3.5 w-3.5" />
+                Hồ sơ cá nhân
+              </RouterLink>
+              <button type="button" class="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-red-600 transition hover:bg-red-50" @click="handleLogout">
+                <LogOut class="h-3.5 w-3.5" />
+                Đăng xuất
+              </button>
             </div>
-            <button
-              class="w-full px-4 py-2 text-left text-xs text-red-600 hover:bg-red-50 flex items-center gap-2 transition"
-              @click="handleLogout"
-            >
-              <LogOut class="w-3.5 h-3.5" />
-              <span>Đăng xuất</span>
-            </button>
-          </div>
+          </Transition>
         </div>
       </div>
     </header>
@@ -147,7 +151,7 @@ const handleLogout = () => {
     
       <aside
         class="flex-shrink-0 relative rounded-2xl shadow-xl flex flex-col justify-between text-white z-20 overflow-hidden bg-cover bg-center transition-[width,flex-basis,opacity,transform,padding] duration-300 ease-in-out"
-        :class="sidebarCollapsed ? 'w-16 basis-16 p-2 opacity-100 translate-x-0 border border-white/40' : 'w-48 basis-48 p-3 opacity-100 translate-x-0 border border-white/40'"
+        :class="sidebarCollapsed ? 'w-16 basis-16 p-2 opacity-100 translate-x-0 border border-white/40' : 'w-12 basis-12 p-1 sm:w-48 sm:basis-48 sm:p-3 opacity-100 translate-x-0 border border-white/40'"
         :style="{ backgroundImage: `url(${sidebarBg})` }"
       >
         <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-b from-sky-950/35 via-slate-900/25 to-slate-950/45"></div>
@@ -162,7 +166,7 @@ const handleLogout = () => {
               :title="sidebarCollapsed ? item.name : undefined"
               :class="[
                 'flex min-h-10 items-center rounded-full text-[13px] font-semibold transition-all duration-200',
-                sidebarCollapsed ? 'justify-center px-2' : 'gap-2 px-2',
+                sidebarCollapsed ? 'justify-center px-2' : 'justify-center gap-2 px-2 sm:justify-start',
                 route.path === item.path
                   ? 'bg-white text-slate-800 shadow-lg'
                   : 'text-white hover:bg-white/20 hover:text-white drop-shadow-sm',
@@ -172,7 +176,7 @@ const handleLogout = () => {
                 :is="item.icon"
                 :class="['w-4 h-4 flex-shrink-0', route.path === item.path ? 'text-emerald-600' : 'text-white']"
               />
-              <span v-if="!sidebarCollapsed" class="whitespace-nowrap">{{ item.name }}</span>
+              <span v-if="!sidebarCollapsed" class="hidden whitespace-nowrap sm:inline">{{ item.name }}</span>
             </router-link>
           </nav>
         </div>
@@ -181,7 +185,7 @@ const handleLogout = () => {
 
    
       <main
-        class="flex-1 min-w-0 relative z-10 overflow-y-auto pr-5 flex flex-col"
+        class="flex-1 min-w-0 relative z-10 overflow-y-auto pr-3 sm:pr-5 flex flex-col"
         @scroll="handleMainScroll"
       >
         <router-view />
@@ -189,3 +193,10 @@ const handleLogout = () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .account-menu-enter-active, .account-menu-leave-active { transition: opacity 150ms, transform 150ms; }
+  .account-menu-enter-from, .account-menu-leave-to { opacity: 0; transform: translateY(-4px); }
+}
+</style>
