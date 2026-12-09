@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth.store';
 import CreateTripModal from '@/components/trips/CreateTripModal.vue';
 import TripChecklist from '@/components/trips/TripChecklist.vue';
+import PublicTripCard from '@/components/trips/PublicTripCard.vue';
+import { usePublicTrips } from '@/composables/usePublicTrips';
 import { getTripDayCount } from '@/utils/trip-date';
 import { useActivityStore } from '@/stores/activity.store';
 import { getUpcomingTrip, getTripStatistics, uploadImage, updateTrip } from '@/services/trip.service';
@@ -17,23 +19,15 @@ import {
   ChevronLeft,
   Bookmark,
   Map,
-  Star,
   Users,
-  Heart,
   Edit3,
   Save,
-  Eye,
   Send,
   Camera,
   Loader2,
   Trash2,
 } from 'lucide-vue-next';
 import phuQuocCover from '@/assets/trips/phu-quoc-cover.png';
-import mekongDeltaImage from '@/assets/trips/mekong-delta.jpg';
-import baliImage from '@/assets/trips/bali.jpg';
-import coastalEscapeImage from '@/assets/trips/coastal-escape.jpg';
-import haGiangImage from '@/assets/trips/ha-giang.jpg';
-import hoiAnImage from '@/assets/trips/hoi-an.jpg';
 
 const router = useRouter();
 const activityStore = useActivityStore();
@@ -315,49 +309,16 @@ const fetchStatistics = async () => {
   }
 };
 
-// ─── Mock Data: Featured Itineraries ─────────────────────────────
-const featuredTrips = ref([
-  {
-    id: 1,
-    title: 'Hương vị miền Tây',
-    duration: '3 ngày',
-    rating: 4.8,
-    saves: 105,
-    image: mekongDeltaImage,
-  },
-  {
-    id: 2,
-    title: 'Bali, chậm một nhịp',
-    duration: '5 ngày',
-    rating: 4.7,
-    saves: 298,
-    image: baliImage,
-  },
-  {
-    id: 3,
-    title: 'Lang thang phố biển',
-    duration: '4 ngày',
-    rating: 4.6,
-    saves: 185,
-    image: coastalEscapeImage,
-  },
-  {
-    id: 4,
-    title: 'Cao nguyên đá Hà Giang',
-    duration: '4 ngày',
-    rating: 4.9,
-    saves: 142,
-    image: haGiangImage,
-  },
-  {
-    id: 5,
-    title: 'Phố cổ Hội An',
-    duration: '3 ngày',
-    rating: 4.8,
-    saves: 302,
-    image: hoiAnImage,
-  },
-]);
+const { trips: publicTrips, loading: featuredLoading, error: featuredError, reload: reloadFeatured } = usePublicTrips();
+const featuredTrips = computed(() => {
+  const trips = [...publicTrips.value];
+  if (trips.every((trip) => trip._count?.likes != null)) {
+    trips.sort((a, b) => (b._count?.likes ?? 0) - (a._count?.likes ?? 0));
+  } else if (trips.every((trip) => trip._count?.bookmarks != null)) {
+    trips.sort((a, b) => (b._count?.bookmarks ?? 0) - (a._count?.bookmarks ?? 0));
+  }
+  return trips.slice(0, 5);
+});
 
 // Featured trips scroll
 const featuredScroller = ref<HTMLElement | null>(null);
@@ -392,12 +353,12 @@ const scrollFeatured = (direction: 'left' | 'right') => {
           <p class="text-white/80 text-[10px] mt-0.5">Tìm cảm hứng cho chuyến đi tiếp theo của bạn</p>
         </div>
       </div>
-      <button
+      <RouterLink
         class="z-10 px-3 py-1.5 bg-white hover:bg-teal-50 text-teal-700 text-[10px] font-bold rounded-full transition-all duration-200 shadow-sm cursor-pointer"
-        @click="router.push('/trips')"
+        :to="{ name: 'Explore' }"
       >
         Khám phá ngay <span aria-hidden="true">→</span>
-      </button>
+      </RouterLink>
       <div class="absolute right-1/4 -top-5 w-16 h-16 bg-white/10 rounded-full"></div>
       <div class="absolute right-[28%] top-2 text-white/30 -rotate-12">
         <Send class="w-5 h-5" />
@@ -739,22 +700,30 @@ const scrollFeatured = (direction: 'left' | 'right') => {
           <span class="text-[10px] font-bold text-brand-orange tracking-widest uppercase">Gợi ý cho bạn</span>
           <h3 class="font-bold text-slate-900 text-sm mt-0.5">Lịch trình nổi bật</h3>
         </div>
-        <button
-          class="text-brand-blue text-xs font-semibold hover:underline cursor-pointer"
-          @click="router.push('/trips')"
-        >
-          Khám phá
-        </button>
+        <RouterLink :to="{ name: 'Explore' }" class="text-brand-blue text-xs font-semibold hover:underline">
+          Xem tất cả
+        </RouterLink>
       </div>
-      <div class="relative">
+      <p v-if="featuredLoading" role="status" class="py-4 text-sm text-slate-600">Đang tải lịch trình nổi bật…</p>
+      <div v-else-if="featuredError" role="alert" class="py-4 text-sm text-slate-600">
+        {{ featuredError }} <button type="button" class="font-semibold text-teal-700 underline" @click="reloadFeatured">Thử lại</button>
+      </div>
+      <p v-else-if="!featuredTrips.length" class="py-4 text-sm text-slate-600">Chưa có lịch trình công khai.</p>
+      <div v-else class="relative min-w-0">
         <!-- Scroll buttons -->
         <button
+          v-if="featuredTrips.length > 1"
+          type="button"
+          aria-label="Cuộn về lịch trình trước"
           class="absolute -left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 bg-white shadow-lg border border-slate-100 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-700 hover:shadow-xl transition-all duration-200 cursor-pointer"
           @click="scrollFeatured('left')"
         >
           <ChevronLeft class="w-4 h-4" />
         </button>
         <button
+          v-if="featuredTrips.length > 1"
+          type="button"
+          aria-label="Cuộn tới lịch trình tiếp theo"
           class="absolute -right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 bg-white shadow-lg border border-slate-100 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-700 hover:shadow-xl transition-all duration-200 cursor-pointer"
           @click="scrollFeatured('right')"
         >
@@ -766,39 +735,13 @@ const scrollFeatured = (direction: 'left' | 'right') => {
           class="flex gap-4 overflow-x-auto scrollbar-hide pb-2 px-1"
           style="scroll-snap-type: x mandatory"
         >
-          <div
+          <PublicTripCard
             v-for="trip in featuredTrips"
             :key="trip.id"
-            class="flex-shrink-0 w-52 bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-all duration-200 cursor-pointer group"
-            style="scroll-snap-align: start"
-            @click="router.push('/trips')"
-          >
-            <div class="relative h-28 overflow-hidden">
-              <img
-                :src="trip.image"
-                :alt="trip.title"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              />
-              <span
-                class="absolute top-2 right-2 px-2 py-0.5 bg-white/90 backdrop-blur-sm text-[10px] font-bold text-brand-orange rounded-full"
-              >
-                {{ trip.duration }}
-              </span>
-            </div>
-            <div class="p-3">
-              <h4 class="text-xs font-bold text-slate-900 truncate">{{ trip.title }}</h4>
-              <div class="flex items-center justify-between mt-2">
-                <div class="flex items-center gap-1">
-                  <Star class="w-3 h-3 text-amber-400 fill-amber-400" />
-                  <span class="text-[10px] font-semibold text-slate-700">{{ trip.rating }}</span>
-                </div>
-                <div class="flex items-center gap-1 text-slate-400">
-                  <Eye class="w-3 h-3" />
-                  <span class="text-[10px]">{{ trip.saves }} lượt lưu</span>
-                </div>
-              </div>
-            </div>
-          </div>
+            :trip="trip"
+            compact
+            class="w-52 max-w-full shrink-0 snap-start"
+          />
         </div>
       </div>
     </div>

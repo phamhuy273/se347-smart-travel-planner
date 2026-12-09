@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { PlacesModule } from './modules/places/places.module';
 import { ChecklistsModule } from './modules/checklists/checklists.module';
+import { ExploreModule } from './modules/explore/explore.module';
 import { CollabModule } from './modules/collab/collab.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { CollabModule } from './modules/collab/collab.module';
     TripsModule,
     PlacesModule,
     ChecklistsModule,
+    ExploreModule,
     CollabModule,
   ],
   controllers: [AppController],

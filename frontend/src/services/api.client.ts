@@ -5,6 +5,11 @@ const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/
 export const AUTH_SESSION_EVENT = 'auth:session-changed';
 const AUTH_REQUEST_TIMEOUT_MS = 10_000;
 
+export interface PublicTripReadOptions {
+  publicTripRead: true;
+  signal?: AbortSignal;
+}
+
 export function getSafeRedirect(rawRedirect: unknown): string {
   if (typeof rawRedirect !== 'string') return '/dashboard';
   if (
@@ -14,7 +19,14 @@ export function getSafeRedirect(rawRedirect: unknown): string {
   ) {
     return '/dashboard';
   }
-  return rawRedirect;
+  try {
+    const origin = 'http://localhost';
+    const target = new URL(rawRedirect, origin);
+    if (target.origin !== origin || target.pathname.startsWith('//')) return '/dashboard';
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return '/dashboard';
+  }
 }
 
 const PUBLIC_AUTH_PATHS = new Set([
@@ -160,7 +172,7 @@ function isPublicPagePath(pathname: string): boolean {
   const normalizedPath =
     pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname || '/';
   const publicPaths = ['/login', '/register', '/', '/verify-email', '/forgot-password'];
-  return publicPaths.includes(normalizedPath);
+  return publicPaths.includes(normalizedPath) || normalizedPath === '/explore' || /^\/share\/[^/]+$/.test(normalizedPath);
 }
 
 function clearSessionAndRedirect() {
@@ -366,27 +378,31 @@ apiClient.interceptors.response.use(
   (response) => response.data,
   async (error) => {
     const originalRequest = error.config;
+    const publicTripRead = (originalRequest as PublicTripReadOptions | undefined)?.publicTripRead;
+    const responseError = publicTripRead ? error : unwrapApiError(error);
 
     // Ignore non-401 or missing config
     if (error.response?.status !== 401 || !originalRequest) {
-      return Promise.reject(unwrapApiError(error));
+      return Promise.reject(responseError);
     }
 
     if (
       isPublicAuthEndpoint(originalRequest.url, originalRequest.baseURL) ||
       originalRequest._retry
     ) {
-      return Promise.reject(unwrapApiError(error));
+      return Promise.reject(responseError);
     }
 
-    originalRequest._retry = true;
     const usedToken = getBearerToken(originalRequest.headers);
+    if (publicTripRead && !usedToken) return Promise.reject(responseError);
+
+    originalRequest._retry = true;
     const clearedCountAtStart =
       (originalRequest as any)._sessionCount ?? sessionClearedCount;
 
     if (!refreshPromise) {
       const nextRefreshPromise = performRefresh(usedToken, {
-        redirectOnAuthFailure: true,
+          redirectOnAuthFailure: !publicTripRead,
         clearedCountAtStart,
       }).finally(() => {
         if (refreshPromise === nextRefreshPromise) {
@@ -403,12 +419,12 @@ apiClient.interceptors.response.use(
         sessionClearedCount !== clearedCountAtStart ||
         !accessToken
       ) {
-        return Promise.reject(unwrapApiError(new Error('Phiên đăng nhập đã hết hạn')));
+        return Promise.reject(publicTripRead ? responseError : new Error('Phiên đăng nhập đã hết hạn'));
       }
       setAuthorizationHeader(originalRequest, newAccessToken);
       return apiClient(originalRequest);
     } catch (refreshErr) {
-      return Promise.reject(unwrapApiError(refreshErr));
+      return Promise.reject(publicTripRead ? responseError : unwrapApiError(refreshErr));
     }
   },
 );

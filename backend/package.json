@@ -17,6 +17,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "test": "vitest run",
+    "test:explore:integration": "npm run build && node --test test/explore.integration.test.cjs",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage"
   },

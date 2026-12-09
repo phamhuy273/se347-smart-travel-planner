@@ -4,6 +4,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { usePlannerStore } from '@/stores/plannerStore';
 import { calculateDistance } from '@/utils/distance.util';
+import { FREE_MAP_STYLE } from './free-map-style';
 import { Maximize2, ExternalLink, Check, AlertCircle, Settings, X, Layers, Route } from 'lucide-vue-next';
 
 interface MarkerRecord {
@@ -19,31 +20,6 @@ const markersMap = new Map<string, MarkerRecord>();
 let distanceMarkers: maplibregl.Marker[] = [];
 let resizeObserver: ResizeObserver | null = null;
 let isInitialFitDone = false;
-
-// OpenStreetMap High-Res Basemap (100% Free, Open, No API Key Required)
-const FREE_MAP_STYLE: any = {
-  version: 8,
-  sources: {
-    'osm-tiles': {
-      type: 'raster',
-      tiles: [
-        'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
-      ],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors',
-      maxzoom: 19,
-    },
-  },
-  layers: [
-    {
-      id: 'osm-tiles-layer',
-      type: 'raster',
-      source: 'osm-tiles',
-      minzoom: 0,
-      maxzoom: 19,
-    },
-  ],
-};
 
 // Token state & Live preview input
 const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';

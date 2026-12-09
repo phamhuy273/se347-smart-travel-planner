@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { Bookmark, Briefcase, Plus, Search, UsersRound } from 'lucide-vue-next';
 import TripCard from '@/components/trips/TripCard.vue';
 import CreateTripModal from '@/components/trips/CreateTripModal.vue';
@@ -12,16 +13,19 @@ import { useActivityStore } from '@/stores/activity.store';
 
 const auth = useAuthStore();
 const activity = useActivityStore();
+const route = useRoute();
+const router = useRouter();
 const tabs = [
   { id: 'mine', label: 'Của tôi', icon: Briefcase, empty: 'Bạn chưa tạo chuyến đi nào.' },
   { id: 'invited', label: 'Được mời', icon: UsersRound, empty: 'Bạn chưa tham gia chuyến đi nào.' },
-  { id: 'saved', label: 'Đã lưu', icon: Bookmark, empty: 'Bạn chưa lưu chuyến đi nào.' },
+  { id: 'saved', label: 'Đã lưu', icon: Bookmark, empty: 'Bạn chưa lưu lịch trình nào từ cộng đồng.' },
 ] as const;
 
 type Tab = (typeof tabs)[number]['id'];
-const activeTab = ref<Tab>('mine');
-const currentTab = computed(() => tabs.find((tab) => tab.id === activeTab.value)!);
+const currentTab = computed(() => tabs.find((tab) => tab.id === route.query.tab) ?? tabs[0]);
+const activeTab = computed(() => currentTab.value.id);
 const query = ref('');
+const searchTerm = computed(() => query.value.trim().toLocaleLowerCase('vi'));
 const createModalOpen = ref(false);
 const editingTrip = ref<Trip>();
 const tripList = ref<Trip[]>([]);
@@ -32,6 +36,11 @@ let requestId = 0;
 
 function ownsTrip(trip: Trip) {
   return Boolean(auth.user?.id && (trip.owner_id || trip.owner?.id) === auth.user.id);
+}
+
+function selectTab(tab: Tab) {
+  notice.value = '';
+  return router.push({ name: 'MyTrips', query: { ...route.query, tab: tab === 'mine' ? undefined : tab } });
 }
 
 async function fetchTrips() {
@@ -80,15 +89,16 @@ async function fetchTrips() {
 
 watch([activeTab, () => auth.user?.id], fetchTrips, { immediate: true });
 
-const visibleTrips = computed(() => {
-  const term = query.value.trim().toLocaleLowerCase('vi');
-  return tripList.value.filter((trip) => trip.title.toLocaleLowerCase('vi').includes(term));
-});
+function matchesSearch(trip: Trip) {
+  return trip.title.toLocaleLowerCase('vi').includes(searchTerm.value);
+}
+
+const visibleTrips = computed(() => tripList.value.filter(matchesSearch));
 
 function onTripCreated() {
   createModalOpen.value = false;
   if (activeTab.value === 'mine') void fetchTrips();
-  else activeTab.value = 'mine';
+  else void selectTab('mine');
 }
 
 function onTripUpdated(updated: Trip) {
@@ -123,7 +133,7 @@ async function onDeleteTrip(trip: Trip) {
       <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id"
         class="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition-colors sm:px-4"
         :class="activeTab === tab.id ? 'bg-teal-700 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-teal-50 hover:text-teal-800'"
-        @click="activeTab = tab.id; notice = ''">
+        @click="selectTab(tab.id)">
         <component :is="tab.icon" :size="15" />
         {{ tab.label }}
       </button>
@@ -134,7 +144,7 @@ async function onDeleteTrip(trip: Trip) {
     <div v-else-if="error" class="empty-state" role="alert">
       {{ error }} <button type="button" class="font-bold text-teal-700 underline" @click="fetchTrips">Thử lại</button>
     </div>
-    <p v-else-if="visibleTrips.length === 0" class="empty-state">{{ query.trim() ? 'Không tìm thấy chuyến đi phù hợp.' : currentTab.empty }}</p>
+    <p v-else-if="visibleTrips.length === 0" class="empty-state">{{ searchTerm ? 'Không tìm thấy chuyến đi phù hợp.' : currentTab.empty }}</p>
     <div v-else :key="activeTab" class="trip-grid grid items-start gap-4 pt-4 md:grid-cols-2">
       <TripCard v-for="trip in visibleTrips" :key="trip.id || trip.title" :trip="trip" :can-manage="ownsTrip(trip)"
         @edit="editingTrip = $event; notice = ''" @delete="onDeleteTrip" />

@@ -25,6 +25,13 @@ const route = useRoute();
 const showUserMenu = ref(false);
 watch(() => route.path, () => { showUserMenu.value = false; });
 const searchQuery = ref('');
+const submitSearch = () => {
+  const q = searchQuery.value.trim();
+  return router.push({ name: 'Explore', query: { q: q || undefined } });
+};
+watch(() => route.query.q, (q) => {
+  searchQuery.value = route.name === 'Explore' && typeof q === 'string' ? q : '';
+}, { immediate: true });
 const sidebarCollapsed = ref(false);
 const lastMainScrollTop = ref(0);
 
@@ -63,35 +70,38 @@ const handleLogout = async () => {
 </script>
 
 <template>
-  <div class="flex flex-col h-screen w-screen overflow-hidden font-sans select-none">
+  <div class="flex flex-col h-screen w-screen overflow-hidden font-sans" :class="{ 'select-none': route.name !== 'Explore' }">
     <!-- 1. TOPBAR (Chuẩn 100% Figma: Logo TripPlanner, Search Pill with Filter icon, Moon, Bell, Pham Huy) -->
     <header class="h-12 bg-white border-b border-slate-200/80 px-3 sm:px-9 flex items-center justify-between shadow-sm z-30 flex-shrink-0">
       <!-- Brand Logo -->
-      <div class="flex items-center gap-2 cursor-pointer" @click="router.push('/dashboard')">
+      <RouterLink :to="authStore.isLoggedIn ? '/dashboard' : '/'" class="flex items-center gap-2">
         <img :src="tripPlannerLogo" alt="TripPlanner" class="h-[26px] w-auto transition hover:opacity-80" />
-      </div>
+      </RouterLink>
 
       <!-- Center: Pill Search Bar with Sliders/Filter icon -->
-      <div class="relative hidden w-full max-w-xs mx-6 sm:block">
+      <form class="relative hidden w-full max-w-xs mx-6 sm:block" role="search" @submit.prevent="submitSearch">
         <div class="relative flex items-center">
           <Search class="w-4 h-4 text-slate-400 absolute left-4 pointer-events-none" />
           <input
             v-model="searchQuery"
             type="text"
+            aria-label="Tìm lịch trình theo điểm đến"
             placeholder="Tìm kiếm địa điểm, thành phố, ..."
             class="w-full bg-slate-50 hover:bg-slate-100/80 text-slate-800 text-xs rounded-full pl-11 pr-11 py-2.5 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 border border-slate-200 focus:border-brand-blue placeholder:text-slate-400"
           />
           <button
+            type="submit"
             class="absolute right-3.5 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition"
-            title="Bộ lọc tìm kiếm"
+            aria-label="Tìm kiếm"
+            title="Tìm kiếm"
           >
             <SlidersHorizontal class="w-3.5 h-3.5" />
           </button>
         </div>
-      </div>
+      </form>
 
       <!-- Right Actions: Darkmode, Bell, Profile Badge -->
-      <div class="flex items-center gap-3">
+      <div v-if="authStore.isLoggedIn" class="flex items-center gap-3">
         <!-- Moon (Darkmode Toggle) -->
         <button
           class="w-9 h-9 rounded-full border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition"
@@ -141,6 +151,10 @@ const handleLogout = async () => {
           </Transition>
         </div>
       </div>
+      <RouterLink v-else :to="{ name: 'Login', query: { redirect: route.fullPath } }"
+        class="shrink-0 rounded-full px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">
+        Đăng nhập
+      </RouterLink>
     </header>
 
     <!-- 2. BODY -->
@@ -150,6 +164,7 @@ const handleLogout = async () => {
     >
     
       <aside
+        v-if="authStore.isLoggedIn"
         class="flex-shrink-0 relative rounded-2xl shadow-xl flex flex-col justify-between text-white z-20 overflow-hidden bg-cover bg-center transition-[width,flex-basis,opacity,transform,padding] duration-300 ease-in-out"
         :class="sidebarCollapsed ? 'w-16 basis-16 p-2 opacity-100 translate-x-0 border border-white/40' : 'w-12 basis-12 p-1 sm:w-48 sm:basis-48 sm:p-3 opacity-100 translate-x-0 border border-white/40'"
         :style="{ backgroundImage: `url(${sidebarBg})` }"
@@ -186,6 +201,7 @@ const handleLogout = async () => {
    
       <main
         class="flex-1 min-w-0 relative z-10 overflow-y-auto pr-3 sm:pr-5 flex flex-col"
+        :class="{ 'pl-3 sm:pl-5': !authStore.isLoggedIn }"
         @scroll="handleMainScroll"
       >
         <router-view />
