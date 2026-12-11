@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { TripDay, PlaceItem } from '@/types/planner.type';
+import type { TripMember, TripRole, TripVisibility } from '@/types/trip';
 import { placeService } from '@/services/place.service';
+import { addTripDay, updateTrip } from '@/services/trip.service';
+import { collabService } from '@/services/collab.service';
+import { goongService } from '@/services/goong.service';
 
 // Mock initial data for demo-trip-1 only
 const DEMO_DAYS: TripDay[] = [
@@ -156,9 +160,25 @@ export const usePlannerStore = defineStore('planner', () => {
   const tripId = ref<string>('');
   const tripTitle = ref<string>('');
   const tripDestination = ref<string>('');
+  const tripStartDate = ref<string>('');
+  const tripEndDate = ref<string>('');
+  const tripDescription = ref<string>('');
+  const tripCoverUrl = ref<string>('');
+  const tripVisibility = ref<TripVisibility>('PRIVATE');
+  const currentUserRole = ref<TripRole | null>(null);
+  const tripMembers = ref<TripMember[]>([]);
   const destinationCoordinates = ref<{ lat: number; lng: number } | null>(null);
   const activePlaceId = ref<string | null>(null);
+  const isDragging = ref<boolean>(false);
   const selectedDayNumber = ref<number | null>(1); // Default to Day 1
+
+  const isDemoTrip = computed(() => tripId.value === 'demo-trip-1');
+  const isOwner = computed(() => isDemoTrip.value || currentUserRole.value === 'OWNER');
+  const canEdit = computed(
+    () => isDemoTrip.value || currentUserRole.value === 'OWNER' || currentUserRole.value === 'EDITOR',
+  );
+  const isReadOnly = computed(() => !canEdit.value);
+  const isMember = computed(() => isDemoTrip.value || currentUserRole.value !== null);
 
   // Real initial days & places default to empty array (clean state)
   const days = ref<TripDay[]>([]);
@@ -169,8 +189,27 @@ export const usePlannerStore = defineStore('planner', () => {
     tripId.value = tripData.id || '';
     tripTitle.value = tripData.title || '';
     tripDestination.value = tripData.destination || '';
+    tripStartDate.value = tripData.start_date ? String(tripData.start_date).slice(0, 10) : '';
+    tripEndDate.value = tripData.end_date ? String(tripData.end_date).slice(0, 10) : '';
+    tripDescription.value = tripData.description || '';
+    tripCoverUrl.value = tripData.cover_image_url || '';
+    tripVisibility.value = tripData.visibility || 'PRIVATE';
+    currentUserRole.value = tripData.currentUserRole ?? tripData.my_role ?? null;
+    tripMembers.value = [];
     activePlaceId.value = null;
     selectedDayNumber.value = 1;
+    destinationCoordinates.value = null;
+
+    if (tripDestination.value) {
+      void goongService
+        .geocodeDestination(tripDestination.value)
+        .then((coords) => {
+          destinationCoordinates.value = coords;
+        })
+        .catch(() => {
+          // ignore geocode failure
+        });
+    }
 
     // Use itineraryData if available, otherwise fallback to tripData.days
     const rawDays = itineraryData?.days || tripData.days || [];
@@ -230,10 +269,82 @@ export const usePlannerStore = defineStore('planner', () => {
     tripId.value = 'demo-trip-1';
     tripTitle.value = 'Khám Phá Đà Nẵng - Hội An 4 Ngày 3 Đêm';
     tripDestination.value = 'Đà Nẵng';
+    tripStartDate.value = '2026-10-10';
+    tripEndDate.value = '2026-10-12';
+    tripDescription.value = 'Lịch trình mẫu khám phá Đà Nẵng và Phố cổ Hội An.';
+    tripCoverUrl.value = '';
+    tripVisibility.value = 'PRIVATE';
+    currentUserRole.value = 'OWNER';
+    destinationCoordinates.value = { lat: 16.0544, lng: 108.2022 };
+    tripMembers.value = [
+      {
+        userId: 'demo-owner',
+        fullName: 'Bạn (Chủ chuyến đi)',
+        avatarUrl: null,
+        role: 'OWNER',
+        joinedAt: null,
+      },
+    ];
     days.value = JSON.parse(JSON.stringify(DEMO_DAYS));
     unassignedPlaces.value = JSON.parse(JSON.stringify(DEMO_UNASSIGNED));
     selectedDayNumber.value = 1;
     activePlaceId.value = null;
+  };
+
+  const fetchTripMembers = async () => {
+    if (!tripId.value || isDemoTrip.value || !isMember.value) {
+      return tripMembers.value;
+    }
+    const members = await collabService.listMembers(tripId.value);
+    tripMembers.value = members;
+    return members;
+  };
+
+  const updateTripVisibility = async (visibility: TripVisibility) => {
+    if (!tripId.value || isDemoTrip.value) {
+      tripVisibility.value = visibility;
+      return;
+    }
+    const res = await updateTrip(tripId.value, { visibility });
+    const updated = (res as any)?.data ?? res;
+    tripVisibility.value = updated?.visibility ?? visibility;
+  };
+
+  const addDay = async () => {
+    if (isReadOnly.value) return null;
+
+    if (!tripId.value || isDemoTrip.value) {
+      const nextDayNum = days.value.length + 1;
+      const lastDate = days.value[days.value.length - 1]?.date || tripEndDate.value || new Date().toISOString().slice(0, 10);
+      const nextDate = new Date(`${lastDate}T00:00:00Z`);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+      const dateStr = nextDate.toISOString().slice(0, 10);
+      const demoDay: TripDay = {
+        id: `day-${nextDayNum}-${Date.now()}`,
+        tripId: tripId.value,
+        dayNumber: nextDayNum,
+        date: dateStr,
+        places: [],
+      };
+      days.value.push(demoDay);
+      tripEndDate.value = dateStr;
+      return demoDay;
+    }
+
+    const created = await addTripDay(tripId.value);
+    const dateStr = typeof created.date === 'string'
+      ? created.date.slice(0, 10)
+      : new Date(created.date).toISOString().slice(0, 10);
+    const mappedDay: TripDay = {
+      id: created.id,
+      tripId: created.trip_id || tripId.value,
+      dayNumber: created.day_number,
+      date: dateStr,
+      places: [],
+    };
+    days.value.push(mappedDay);
+    tripEndDate.value = dateStr;
+    return mappedDay;
   };
 
   // Computed: Map markers list (Chỉ hiển thị địa điểm của Ngày được chọn)
@@ -275,10 +386,16 @@ export const usePlannerStore = defineStore('planner', () => {
 
   // Actions
   const setActivePlace = (id: string | null) => {
+    if (isDragging.value) return;
     activePlaceId.value = id;
   };
 
+  const setDragging = (dragging: boolean) => {
+    isDragging.value = dragging;
+  };
+
   const addPlaceToDay = async (placeData: Omit<PlaceItem, 'id' | 'tripId' | 'orderIndex'>, dayId: string | null) => {
+    if (isReadOnly.value) return;
     const newId = `place-${Date.now()}`;
 
     if (dayId === null) {
@@ -339,6 +456,7 @@ export const usePlannerStore = defineStore('planner', () => {
   };
 
   const removePlace = async (id: string) => {
+    if (isReadOnly.value) return;
     days.value.forEach((day) => {
       day.places = day.places.filter((p) => p.id !== id);
     });
@@ -356,6 +474,7 @@ export const usePlannerStore = defineStore('planner', () => {
   };
 
   const updatePlace = async (placeId: string, updates: Partial<PlaceItem>) => {
+    if (isReadOnly.value) return;
     for (const day of days.value) {
       const item = day.places.find((p) => p.id === placeId);
       if (item) {
@@ -366,6 +485,9 @@ export const usePlannerStore = defineStore('planner', () => {
     const unassignedItem = unassignedPlaces.value.find((p) => p.id === placeId);
     if (unassignedItem) {
       Object.assign(unassignedItem, updates);
+    }
+    if (selectedDetailPlace.value?.id === placeId) {
+      selectedDetailPlace.value = { ...selectedDetailPlace.value, ...updates };
     }
 
     if (tripId.value && tripId.value !== 'demo-trip-1' && !placeId.startsWith('place-')) {
@@ -384,6 +506,7 @@ export const usePlannerStore = defineStore('planner', () => {
     prevOrder: number | null,
     nextOrder: number | null
   ) => {
+    if (isReadOnly.value) return;
     // 1. Optimistic UI update
     const newOrderIndex = calculateFractionalIndex(
       prevOrder !== null ? prevOrder : undefined,
@@ -406,9 +529,19 @@ export const usePlannerStore = defineStore('planner', () => {
     }
   };
 
-  // ─── Wanderlog Place Detail Flyout Drawer State ─────────────────────────────
+  // ─── Wanderlog Place Detail Flyout Drawer & Edit Modal State ───────────────
   const selectedDetailPlace = ref<PlaceItem | null>(null);
   const isDetailDrawerOpen = ref(false);
+  const editingPlace = ref<PlaceItem | null>(null);
+
+  const openPlaceEdit = (place: PlaceItem) => {
+    if (isReadOnly.value) return;
+    editingPlace.value = place;
+  };
+
+  const closePlaceEdit = () => {
+    editingPlace.value = null;
+  };
 
   const openPlaceDetail = (place: PlaceItem) => {
     selectedDetailPlace.value = place;
@@ -436,20 +569,40 @@ export const usePlannerStore = defineStore('planner', () => {
     tripId,
     tripTitle,
     tripDestination,
+    tripStartDate,
+    tripEndDate,
+    tripDescription,
+    tripCoverUrl,
+    tripVisibility,
+    currentUserRole,
+    tripMembers,
+    isDemoTrip,
+    isOwner,
+    canEdit,
+    isReadOnly,
+    isMember,
     destinationCoordinates,
     days,
     unassignedPlaces,
     activePlaceId,
+    isDragging,
     selectedDayNumber,
     allMapPlaces,
     selectedDetailPlace,
     isDetailDrawerOpen,
+    editingPlace,
     initTrip,
     loadDemoData,
+    fetchTripMembers,
+    updateTripVisibility,
+    addDay,
     setActivePlace,
+    setDragging,
     selectDay,
     openPlaceDetail,
     closePlaceDetail,
+    openPlaceEdit,
+    closePlaceEdit,
     addPlaceToDay,
     updatePlace,
     removePlace,

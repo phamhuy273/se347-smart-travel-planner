@@ -91,6 +91,14 @@ const routes: Array<RouteRecordRaw> = [
     ],
   },
 
+  // 4. Invite Accept Route (Module 4 Collab)
+  {
+    path: '/invite/:token',
+    name: 'AcceptInvite',
+    component: () => import('@/views/collab/AcceptInviteView.vue'),
+    meta: { requiresAuth: true },
+  },
+
   // Fallback redirect
   {
     path: '/:pathMatch(.*)*',

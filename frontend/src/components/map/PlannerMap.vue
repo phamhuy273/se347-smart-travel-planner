@@ -3,9 +3,20 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { usePlannerStore } from '@/stores/plannerStore';
-import { calculateDistance } from '@/utils/distance.util';
+import {
+  calculateDistance,
+  buildGoogleMapsDayRouteUrl,
+  buildGoogleMapsSegmentUrl,
+} from '@/utils/distance.util';
+import {
+  drivingRouteVersion,
+  fetchDrivingSegment,
+  formatDistanceMeters,
+  formatDurationSeconds,
+  getCachedDrivingSegment,
+} from '@/services/routing.service';
 import { FREE_MAP_STYLE } from './free-map-style';
-import { Maximize2, ExternalLink, Check, AlertCircle, Settings, X, Layers, Route } from 'lucide-vue-next';
+import { Maximize2, ExternalLink, Check, AlertCircle, Settings, X, Layers, Route, Navigation, PanelRightClose, ChevronDown } from 'lucide-vue-next';
 
 interface MarkerRecord {
   marker: maplibregl.Marker;
@@ -13,23 +24,68 @@ interface MarkerRecord {
   lngLat: [number, number];
 }
 
+const emit = defineEmits<{
+  (e: 'close'): void;
+}>();
+
 const plannerStore = usePlannerStore();
+const isDayMenuOpen = ref(false);
+const dayMenuRef = ref<HTMLElement | null>(null);
+
+const selectedDayLabel = computed(() => {
+  if (plannerStore.selectedDayNumber === null) return 'Tất cả ngày';
+  const matched = plannerStore.days.find((d) => d.dayNumber === plannerStore.selectedDayNumber);
+  return matched ? `Ngày ${matched.dayNumber} (${matched.places.length})` : `Ngày ${plannerStore.selectedDayNumber}`;
+});
+
+const handleSelectDayOption = (dayNumber: number | null) => {
+  plannerStore.selectDay(dayNumber);
+  isDayMenuOpen.value = false;
+};
+
+const handleOutsideDayMenuClick = (e: MouseEvent) => {
+  if (isDayMenuOpen.value && dayMenuRef.value && !dayMenuRef.value.contains(e.target as Node)) {
+    isDayMenuOpen.value = false;
+  }
+};
+
+const handleEscapeDayMenu = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') {
+    isDayMenuOpen.value = false;
+  }
+};
 const mapContainer = ref<HTMLElement | null>(null);
 let map: maplibregl.Map | null = null;
 const markersMap = new Map<string, MarkerRecord>();
 let distanceMarkers: maplibregl.Marker[] = [];
 let resizeObserver: ResizeObserver | null = null;
 let isInitialFitDone = false;
+let routeRequestSeq = 0;
 
 // Token state & Live preview input
 const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
+const envGoongTilesKey = import.meta.env.VITE_GOONG_MAPTILES_KEY || '';
 const isDummyToken = !envToken || envToken.includes('wanderflow_dev_token') || envToken.includes('dev-user');
+const isDummyGoongTiles = !envGoongTilesKey || envGoongTilesKey.includes('your_');
 const currentToken = ref(isDummyToken ? '' : envToken);
+const currentGoongTilesKey = ref(isDummyGoongTiles ? '' : envGoongTilesKey);
 const showTokenModal = ref(false);
 const isUsingCustomMapbox = ref(false);
+const isUsingGoongTiles = ref(false);
 const inputToken = ref(currentToken.value);
+const inputGoongTilesKey = ref(currentGoongTilesKey.value);
 
-const initMap = (tokenToUse: string) => {
+const basemapLabel = computed(() => {
+  if (isUsingGoongTiles.value) return 'Goong Maps Vector';
+  if (isUsingCustomMapbox.value) return 'Mapbox Streets Engine';
+  return 'Bản đồ Tương tác (OSM)';
+});
+
+const googleMapsRouteUrl = computed(() =>
+  buildGoogleMapsDayRouteUrl(plannerStore.allMapPlaces),
+);
+
+const initMap = (tokenToUse: string, goongTilesKey = currentGoongTilesKey.value) => {
   if (!mapContainer.value) return;
 
   // Clean up existing map instance if reloading
@@ -40,19 +96,27 @@ const initMap = (tokenToUse: string) => {
     map = null;
   }
 
-  const hasValidMapboxToken = Boolean(tokenToUse && tokenToUse.startsWith('pk.') && !isDummyToken);
+  const hasValidGoongTiles = Boolean(goongTilesKey && goongTilesKey.trim().length > 5 && !goongTilesKey.includes('your_'));
+  const hasValidMapboxToken = !hasValidGoongTiles && Boolean(tokenToUse && tokenToUse.startsWith('pk.') && !isDummyToken);
+  isUsingGoongTiles.value = hasValidGoongTiles;
   isUsingCustomMapbox.value = hasValidMapboxToken;
 
-  const styleToUse = hasValidMapboxToken
-    ? `https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${tokenToUse}`
-    : FREE_MAP_STYLE;
+  const styleToUse = hasValidGoongTiles
+    ? `https://tiles.goong.io/assets/goong_light_v2.json?api_key=${encodeURIComponent(goongTilesKey.trim())}`
+    : hasValidMapboxToken
+      ? `https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${tokenToUse}`
+      : FREE_MAP_STYLE;
+
+  const initialCenter: [number, number] = plannerStore.destinationCoordinates
+    ? [plannerStore.destinationCoordinates.lng, plannerStore.destinationCoordinates.lat]
+    : [108.22, 16.06];
 
   try {
     map = new maplibregl.Map({
       container: mapContainer.value,
       style: styleToUse,
-      center: [108.22, 16.06], // Center on Da Nang
-      zoom: 11.5,
+      center: initialCenter,
+      zoom: 12,
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
@@ -61,6 +125,7 @@ const initMap = (tokenToUse: string) => {
 
     map.on('style.load', () => {
       console.log('[Map] Style loaded successfully');
+      reconcileMarkersAndRoutes(false);
     });
 
     map.on('load', () => {
@@ -70,12 +135,13 @@ const initMap = (tokenToUse: string) => {
 
     map.on('error', (e: any) => {
       console.error('[Map Error]', e?.error?.message || e?.message || e);
-      // If Mapbox custom style fails due to 401 unauthorized, fallback to Free Carto
+      const status = e?.error?.status ?? e?.status;
       if (
-        isUsingCustomMapbox.value &&
-        (e?.error?.status === 401 || e?.status === 401 || (typeof e?.error?.message === 'string' && e.error.message.includes('token')))
+        (isUsingGoongTiles.value || isUsingCustomMapbox.value) &&
+        (status === 401 || status === 403 || (typeof e?.error?.message === 'string' && e.error.message.includes('token')))
       ) {
-        console.warn('Mapbox token error, falling back to OpenStreetMap style');
+        console.warn('Custom map tile key unauthorized, falling back to OpenStreetMap style');
+        isUsingGoongTiles.value = false;
         isUsingCustomMapbox.value = false;
         map?.setStyle(FREE_MAP_STYLE);
       }
@@ -87,23 +153,29 @@ const initMap = (tokenToUse: string) => {
 
 const applyLiveToken = () => {
   const token = inputToken.value.trim();
+  const goongKey = inputGoongTilesKey.value.trim();
   if (token && !token.startsWith('pk.')) {
     alert('Token Mapbox phải bắt đầu bằng "pk."');
     return;
   }
   currentToken.value = token;
+  currentGoongTilesKey.value = goongKey;
   showTokenModal.value = false;
-  initMap(token);
+  initMap(token, goongKey);
 };
 
 const switchToFreeMap = () => {
   currentToken.value = '';
+  currentGoongTilesKey.value = '';
   inputToken.value = '';
+  inputGoongTilesKey.value = '';
   showTokenModal.value = false;
-  initMap('');
+  initMap('', '');
 };
 
 onMounted(() => {
+  document.addEventListener('click', handleOutsideDayMenuClick);
+  document.addEventListener('keydown', handleEscapeDayMenu);
   initMap(currentToken.value);
 
   if (mapContainer.value) {
@@ -115,6 +187,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  document.removeEventListener('click', handleOutsideDayMenuClick);
+  document.removeEventListener('keydown', handleEscapeDayMenu);
   if (resizeObserver && mapContainer.value) {
     resizeObserver.unobserve(mapContainer.value);
     resizeObserver.disconnect();
@@ -129,21 +203,183 @@ onUnmounted(() => {
   }
 });
 
-// Computed: Total route distance for currently shown day
-const totalDayDistance = computed(() => {
+// Computed: Total driving route duration + road distance for currently shown day(s)
+const totalDayRouteSummary = computed(() => {
+  void drivingRouteVersion.value;
   const places = plannerStore.allMapPlaces;
   if (places.length < 2) return null;
-  let totalKm = 0;
+
+  let totalMeters = 0;
+  let totalSeconds = 0;
+  let hasAnyLeg = false;
+
   for (let i = 0; i < places.length - 1; i++) {
     const p1 = places[i];
     const p2 = places[i + 1];
-    if (p1.dayNumber && p2.dayNumber && p1.dayNumber === p2.dayNumber) {
-      const d = calculateDistance(p1.latitude, p1.longitude, p2.latitude, p2.longitude);
-      totalKm += d.km;
+    if (
+      p1.dayNumber &&
+      p2.dayNumber &&
+      p1.dayNumber === p2.dayNumber &&
+      p1.latitude &&
+      p1.longitude &&
+      p2.latitude &&
+      p2.longitude
+    ) {
+      hasAnyLeg = true;
+      const cached = getCachedDrivingSegment(
+        { lat: p1.latitude, lng: p1.longitude },
+        { lat: p2.latitude, lng: p2.longitude }
+      );
+      if (cached) {
+        totalMeters += cached.distanceMeters;
+        totalSeconds += cached.durationSeconds;
+      } else {
+        const est = calculateDistance(p1.latitude, p1.longitude, p2.latitude, p2.longitude);
+        totalMeters += est.km * 1000;
+        totalSeconds += Math.max(3, Math.round((est.km / 30) * 60)) * 60;
+      }
     }
   }
-  return totalKm > 0 ? `${totalKm.toFixed(1)} km` : null;
+
+  if (!hasAnyLeg || totalMeters <= 0) return null;
+  return `${formatDurationSeconds(totalSeconds)} · ${formatDistanceMeters(totalMeters)}`;
 });
+
+const buildDayRoutesAndBadges = (
+  places: typeof plannerStore.allMapPlaces,
+  fetchMissingRoutes = true
+) => {
+  if (!map) return;
+
+  const dayCoordinates: Record<number, { coords: [number, number][]; color: string }> = {};
+  const uncachedPairs: Array<{ from: { lat: number; lng: number }; to: { lat: number; lng: number } }> = [];
+
+  for (let i = 0; i < places.length - 1; i++) {
+    const p1 = places[i];
+    const p2 = places[i + 1];
+    if (
+      p1.dayNumber &&
+      p2.dayNumber &&
+      p1.dayNumber === p2.dayNumber &&
+      p1.latitude &&
+      p1.longitude &&
+      p2.latitude &&
+      p2.longitude
+    ) {
+      if (!dayCoordinates[p1.dayNumber]) {
+        dayCoordinates[p1.dayNumber] = {
+          coords: [],
+          color: p1.dayColor || '#3B82F6',
+        };
+      }
+
+      const fromPt = { lat: p1.latitude, lng: p1.longitude };
+      const toPt = { lat: p2.latitude, lng: p2.longitude };
+      const cached = getCachedDrivingSegment(fromPt, toPt);
+
+      if (cached && cached.coordinates.length >= 2) {
+        const target = dayCoordinates[p1.dayNumber].coords;
+        if (target.length === 0) {
+          target.push(...cached.coordinates);
+        } else {
+          target.push(...cached.coordinates.slice(1));
+        }
+      } else {
+        const target = dayCoordinates[p1.dayNumber].coords;
+        if (target.length === 0) {
+          target.push([p1.longitude, p1.latitude]);
+        }
+        target.push([p2.longitude, p2.latitude]);
+        uncachedPairs.push({ from: fromPt, to: toPt });
+      }
+    }
+  }
+
+  try {
+    if (map.isStyleLoaded()) {
+      updateRouteLayers(dayCoordinates);
+    }
+  } catch (err) {
+    console.warn('[Map Route Polylines Error]', err);
+  }
+
+  distanceMarkers.forEach((m) => m.remove());
+  distanceMarkers = [];
+
+  if (places.length >= 2) {
+    for (let i = 0; i < places.length - 1; i++) {
+      const p1 = places[i];
+      const p2 = places[i + 1];
+
+      if (
+        p1.dayNumber &&
+        p2.dayNumber &&
+        p1.dayNumber === p2.dayNumber &&
+        p1.latitude &&
+        p1.longitude &&
+        p2.latitude &&
+        p2.longitude
+      ) {
+        const cached = getCachedDrivingSegment(
+          { lat: p1.latitude, lng: p1.longitude },
+          { lat: p2.latitude, lng: p2.longitude }
+        );
+        const est = calculateDistance(p1.latitude, p1.longitude, p2.latitude, p2.longitude);
+
+        const posLng = cached ? cached.midpoint[0] : (p1.longitude + p2.longitude) / 2;
+        const posLat = cached ? cached.midpoint[1] : (p1.latitude + p2.latitude) / 2;
+        const durationLabel = cached
+          ? cached.durationText
+          : formatDurationSeconds(Math.max(3, Math.round((est.km / 30) * 60)) * 60);
+        const distanceLabel = cached ? cached.distanceText : est.text;
+        const segMapsUrl = buildGoogleMapsSegmentUrl(p1, p2, false);
+
+        const badgeEl = document.createElement('a');
+        badgeEl.href = segMapsUrl || '#';
+        badgeEl.target = '_blank';
+        badgeEl.rel = 'noopener noreferrer';
+        badgeEl.title = `Chỉ đường xe ô tô: ${durationLabel} · ${distanceLabel} (nhấn để mở Google Maps)`;
+        badgeEl.className = 'distance-map-badge select-none';
+        badgeEl.style.cssText = `
+          pointer-events: auto;
+          text-decoration: none;
+          cursor: pointer;
+          background-color: rgba(255, 255, 255, 0.96);
+          border: 1.5px solid ${p1.dayColor || '#3B82F6'};
+          border-radius: 9999px;
+          padding: 2px 8px;
+          font-size: 10px;
+          font-weight: 800;
+          color: #0F172A;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          white-space: nowrap;
+          backdrop-filter: blur(4px);
+        `;
+        badgeEl.innerHTML = `<span>🚗</span><span>${durationLabel}</span><span style="color:#94A3B8">·</span><span style="color:#475569;font-weight:700">${distanceLabel}</span>`;
+        badgeEl.addEventListener('click', (e) => e.stopPropagation());
+
+        const distMarker = new maplibregl.Marker({ element: badgeEl })
+          .setLngLat([posLng, posLat])
+          .addTo(map!);
+
+        distanceMarkers.push(distMarker);
+      }
+    }
+  }
+
+  if (fetchMissingRoutes && uncachedPairs.length > 0) {
+    const seq = ++routeRequestSeq;
+    Promise.all(uncachedPairs.map((pair) => fetchDrivingSegment(pair.from, pair.to))).then((results) => {
+      if (seq !== routeRequestSeq || !map) return;
+      if (results.some(Boolean)) {
+        buildDayRoutesAndBadges(plannerStore.allMapPlaces, false);
+      }
+    });
+  }
+};
 
 // ─── High Performance Marker Reconciliation (Diffing O(N)) ──────────────────
 const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
@@ -161,20 +397,8 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
   }
 
   // 2. Add or Update markers
-  const dayCoordinates: Record<number, { coords: [number, number][]; color: string }> = {};
-
   places.forEach((place, index) => {
     const lngLat: [number, number] = [place.longitude, place.latitude];
-
-    if (place.dayNumber) {
-      if (!dayCoordinates[place.dayNumber]) {
-        dayCoordinates[place.dayNumber] = {
-          coords: [],
-          color: place.dayColor || '#3B82F6',
-        };
-      }
-      dayCoordinates[place.dayNumber].coords.push(lngLat);
-    }
 
     const isSelected = plannerStore.activePlaceId === place.id;
     const existing = markersMap.get(place.id);
@@ -234,59 +458,10 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
     }
   });
 
-  // 3. Update GeoJSON Route Polylines (if style is ready)
-  try {
-    if (map.isStyleLoaded()) {
-      updateRouteLayers(dayCoordinates);
-    }
-  } catch (err) {
-    console.warn('[Map Route Polylines Error]', err);
-  }
+  // 3. Draw real car driving routes + road midpoint badges
+  buildDayRoutesAndBadges(places, true);
 
-  // 4. Update Distance Badges on Map along consecutive points
-  distanceMarkers.forEach((m) => m.remove());
-  distanceMarkers = [];
-
-  if (places.length >= 2) {
-    for (let i = 0; i < places.length - 1; i++) {
-      const p1 = places[i];
-      const p2 = places[i + 1];
-
-      // Chỉ nối khoảng cách nếu 2 điểm cùng 1 ngày
-      if (p1.dayNumber && p2.dayNumber && p1.dayNumber === p2.dayNumber) {
-        const dist = calculateDistance(p1.latitude, p1.longitude, p2.latitude, p2.longitude);
-        const midLng = (p1.longitude + p2.longitude) / 2;
-        const midLat = (p1.latitude + p2.latitude) / 2;
-
-        const badgeEl = document.createElement('div');
-        badgeEl.className = 'distance-map-badge select-none pointer-events-none';
-        badgeEl.style.cssText = `
-          background-color: rgba(255, 255, 255, 0.95);
-          border: 1.5px solid #CBD5E1;
-          border-radius: 9999px;
-          padding: 2px 8px;
-          font-size: 10px;
-          font-weight: 800;
-          color: #0F172A;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-          display: flex;
-          align-items: center;
-          gap: 3px;
-          white-space: nowrap;
-          backdrop-filter: blur(4px);
-        `;
-        badgeEl.innerHTML = `<span>${dist.isWalking ? '🚶' : '🚗'}</span><span>${dist.text}</span>`;
-
-        const distMarker = new maplibregl.Marker({ element: badgeEl })
-          .setLngLat([midLng, midLat])
-          .addTo(map!);
-
-        distanceMarkers.push(distMarker);
-      }
-    }
-  }
-
-  // 5. Fit bounds or fly to place on initial load or day switch
+  // 4. Fit bounds or fly to place on initial load or day switch
   if (shouldFitBounds && places.length > 0) {
     if (places.length === 1) {
       map.flyTo({
@@ -310,6 +485,7 @@ const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, num
 
   for (let dayNum = 1; dayNum <= 10; dayNum++) {
     const sourceId = `route-source-day-${dayNum}`;
+    const casingLayerId = `route-casing-layer-day-${dayNum}`;
     const layerId = `route-layer-day-${dayNum}`;
     const dayData = dayCoordinates[dayNum];
 
@@ -332,6 +508,21 @@ const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, num
       });
 
       map.addLayer({
+        id: casingLayerId,
+        type: 'line',
+        source: sourceId,
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round',
+        },
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 6.5,
+          'line-opacity': 0.92,
+        },
+      });
+
+      map.addLayer({
         id: layerId,
         type: 'line',
         source: sourceId,
@@ -341,9 +532,8 @@ const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, num
         },
         paint: {
           'line-color': dayData.color,
-          'line-width': 3.5,
-          'line-opacity': 0.85,
-          'line-dasharray': [2, 1.5],
+          'line-width': 4,
+          'line-opacity': 0.95,
         },
       });
     }
@@ -378,6 +568,15 @@ watch(
   }
 );
 
+// Center map on trip destination if there are no markers yet
+watch(
+  () => plannerStore.destinationCoordinates,
+  (coords) => {
+    if (!map || !coords || plannerStore.allMapPlaces.length > 0) return;
+    map.jumpTo({ center: [coords.lng, coords.lat], zoom: 12 });
+  },
+);
+
 // Consolidated reactivity: update markers and fit camera smoothly whenever day or places change
 watch(
   () => [plannerStore.selectedDayNumber, plannerStore.allMapPlaces] as const,
@@ -394,72 +593,131 @@ watch(
     <!-- Map Canvas -->
     <div ref="mapContainer" class="w-full h-full"></div>
 
-    <!-- Top Overlay Badge: Indicator + Engine Switcher -->
-    <div class="absolute top-4 left-4 z-10 flex items-center gap-2">
-      <div class="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-md border border-slate-200/80 flex items-center gap-2">
-        <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-        <span class="text-xs font-bold text-slate-800">
-          {{ isUsingCustomMapbox ? 'Mapbox Streets Engine' : 'Bản đồ Tương tác (Du lịch)' }}
-        </span>
-      </div>
-
-      <button
-        type="button"
-        class="bg-white/95 hover:bg-white text-slate-600 hover:text-brand-blue backdrop-blur-md px-2.5 py-1.5 rounded-2xl shadow-md border border-slate-200/80 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-        title="Cấu hình Mapbox Token"
-        @click="showTokenModal = true"
-      >
-        <Settings class="w-3.5 h-3.5 text-slate-500" />
-        <span class="hidden sm:inline">Nguồn bản đồ</span>
-      </button>
-    </div>
-
-    <!-- Day Filter Pills & Total Distance on Map -->
-    <div class="absolute top-15 left-4 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-md p-1 rounded-2xl shadow-md border border-slate-200/80 max-w-[calc(100%-8rem)] overflow-x-auto no-scrollbar">
-      <button
-        type="button"
-        class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
-        :class="plannerStore.selectedDayNumber === null
-          ? 'bg-slate-900 text-white shadow-2xs'
-          : 'text-slate-600 hover:bg-slate-100'"
-        @click="plannerStore.selectDay(null)"
-      >
-        Tất cả ngày
-      </button>
-
-      <button
-        v-for="d in plannerStore.days"
-        :key="d.id"
-        type="button"
-        class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
-        :class="plannerStore.selectedDayNumber === d.dayNumber
-          ? 'bg-brand-blue text-white shadow-2xs'
-          : 'text-slate-600 hover:bg-slate-100'"
-        @click="plannerStore.selectDay(d.dayNumber)"
-      >
-        <span>Ngày {{ d.dayNumber }}</span>
-        <span class="text-[9px] opacity-80">({{ d.places.length }})</span>
-      </button>
-
-      <!-- Total Distance indicator if available -->
+    <!-- Compact Single-Row Top Overlay -->
+    <div class="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none flex-wrap">
+      <!-- Left: Compact Day Filter + Distance Pill -->
       <div
-        v-if="totalDayDistance"
-        class="ml-1 pl-2 border-l border-slate-200 flex items-center gap-1 text-[11px] font-black text-brand-blue whitespace-nowrap pr-1.5"
+        ref="dayMenuRef"
+        class="pointer-events-auto relative h-9 bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-slate-200/80 flex items-center"
       >
-        <Route class="w-3.5 h-3.5 text-brand-blue" />
-        <span>{{ totalDayDistance }}</span>
+        <button
+          type="button"
+          :class="[
+            'h-full px-3 flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-blue',
+            totalDayRouteSummary ? 'rounded-l-xl' : 'rounded-xl',
+          ]"
+          title="Lọc địa điểm trên bản đồ theo ngày"
+          aria-label="Lọc địa điểm trên bản đồ theo ngày"
+          aria-haspopup="listbox"
+          :aria-expanded="isDayMenuOpen"
+          @click.stop="isDayMenuOpen = !isDayMenuOpen"
+        >
+          <span>{{ selectedDayLabel }}</span>
+          <ChevronDown
+            :class="['w-3.5 h-3.5 text-slate-500 transition-transform duration-150', isDayMenuOpen ? 'rotate-180' : '']"
+            aria-hidden="true"
+          />
+        </button>
+
+        <div
+          v-if="totalDayRouteSummary"
+          class="h-full px-2.5 border-l border-slate-200/90 rounded-r-xl flex items-center gap-1.5 text-[11px] font-black text-brand-blue whitespace-nowrap bg-slate-50/70"
+          title="Thời gian và quãng đường di chuyển bằng xe trong ngày"
+        >
+          <Route class="w-3.5 h-3.5 text-brand-blue" aria-hidden="true" />
+          <span>{{ totalDayRouteSummary }}</span>
+        </div>
+
+        <!-- Custom Day Filter Dropdown Menu -->
+        <div
+          v-if="isDayMenuOpen"
+          role="listbox"
+          aria-label="Chọn ngày hiển thị trên bản đồ"
+          class="absolute left-0 top-full mt-1.5 w-44 max-h-64 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200/80 py-1 z-30"
+        >
+          <button
+            type="button"
+            role="option"
+            :aria-selected="plannerStore.selectedDayNumber === null"
+            :class="[
+              'w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer',
+              plannerStore.selectedDayNumber === null
+                ? 'bg-blue-50 text-brand-blue font-bold'
+                : 'text-slate-700 hover:bg-slate-50 font-medium',
+            ]"
+            @click="handleSelectDayOption(null)"
+          >
+            <span>Tất cả ngày</span>
+            <Check v-if="plannerStore.selectedDayNumber === null" class="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            v-for="d in plannerStore.days"
+            :key="d.id"
+            type="button"
+            role="option"
+            :aria-selected="plannerStore.selectedDayNumber === d.dayNumber"
+            :class="[
+              'w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer',
+              plannerStore.selectedDayNumber === d.dayNumber
+                ? 'bg-blue-50 text-brand-blue font-bold'
+                : 'text-slate-700 hover:bg-slate-50 font-medium',
+            ]"
+            @click="handleSelectDayOption(d.dayNumber)"
+          >
+            <span>Ngày {{ d.dayNumber }} ({{ d.places.length }})</span>
+            <Check v-if="plannerStore.selectedDayNumber === d.dayNumber" class="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Primary Google Maps CTA + Grouped Map Tools -->
+      <div class="pointer-events-auto flex items-center gap-1.5 flex-shrink-0">
+        <a
+          v-if="googleMapsRouteUrl"
+          :href="googleMapsRouteUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="h-9 bg-brand-blue hover:bg-blue-600 text-white px-3 rounded-xl shadow-md text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-brand-blue"
+          title="Mở lộ trình ngày đang chọn trên Google Maps"
+        >
+          <Navigation class="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Chỉ đường</span>
+        </a>
+
+        <div class="h-9 p-1 bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-slate-200/80 flex items-center gap-0.5">
+          <button
+            type="button"
+            class="w-7 h-7 rounded-lg text-slate-600 hover:text-brand-blue hover:bg-slate-100 flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+            title="Căn chỉnh toàn cảnh lịch trình"
+            aria-label="Căn chỉnh toàn cảnh lịch trình"
+            @click="fitAllMarkers"
+          >
+            <Maximize2 class="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            class="w-7 h-7 rounded-lg text-slate-600 hover:text-brand-blue hover:bg-slate-100 flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+            title="Cấu hình nguồn bản đồ"
+            aria-label="Cấu hình nguồn bản đồ"
+            @click="showTokenModal = true"
+          >
+            <Settings class="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            class="w-7 h-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+            title="Thu gọn bản đồ"
+            aria-label="Thu gọn bản đồ"
+            @click="emit('close')"
+          >
+            <PanelRightClose class="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
-
-    <!-- Floating Fit Bounds Button -->
-    <button
-      class="absolute top-4 right-4 z-10 bg-white/95 hover:bg-white hover:text-brand-blue backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-md border border-slate-200/80 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer"
-      title="Căn chỉnh toàn cảnh lịch trình"
-      @click="fitAllMarkers"
-    >
-      <Maximize2 class="w-3.5 h-3.5 text-slate-500" />
-      <span>Toàn cảnh</span>
-    </button>
 
     <!-- Optional Token / Basemap Settings Modal -->
     <div
@@ -489,13 +747,13 @@ watch(
         <!-- Current Status -->
         <div class="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <div :class="['w-2 h-2 rounded-full', isUsingCustomMapbox ? 'bg-blue-500' : 'bg-emerald-500']"></div>
+            <div :class="['w-2 h-2 rounded-full', isUsingGoongTiles || isUsingCustomMapbox ? 'bg-blue-500' : 'bg-emerald-500']"></div>
             <span class="text-xs font-semibold text-slate-700">
-              {{ isUsingCustomMapbox ? 'Đang dùng: Mapbox Streets v12' : 'Đang dùng: CARTO Voyager (Miễn phí)' }}
+              Đang dùng: {{ basemapLabel }}
             </span>
           </div>
           <button
-            v-if="isUsingCustomMapbox"
+            v-if="isUsingGoongTiles || isUsingCustomMapbox"
             type="button"
             class="text-[11px] text-rose-500 hover:underline font-bold cursor-pointer"
             @click="switchToFreeMap"
@@ -505,23 +763,34 @@ watch(
         </div>
 
         <!-- Direct Live Paste Input -->
-        <div class="space-y-2 mb-4 text-left">
-          <label class="block text-[11px] font-bold text-slate-700">Dán Token Mapbox của bạn (tùy chọn):</label>
-          <div class="flex gap-2">
+        <div class="space-y-2.5 mb-4 text-left">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Goong MapTiles Key (tùy chọn — hiển thị bản đồ Goong VN):</label>
             <input
-              v-model="inputToken"
+              v-model="inputGoongTilesKey"
               type="text"
-              placeholder="pk.eyJ1..."
-              class="flex-1 bg-slate-50 border border-slate-200 text-xs rounded-xl px-3 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 font-mono"
+              placeholder="Dán Goong MapTiles Key..."
+              class="w-full bg-slate-50 border border-slate-200 text-xs rounded-xl px-3 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 font-mono"
             />
-            <button
-              type="button"
-              class="px-4 py-2 rounded-xl text-xs font-bold bg-brand-blue hover:bg-blue-600 text-white flex items-center gap-1 shadow-sm transition cursor-pointer"
-              @click="applyLiveToken"
-            >
-              <Check class="w-3.5 h-3.5" />
-              <span>Lưu</span>
-            </button>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Hoặc Token Mapbox (tùy chọn):</label>
+            <div class="flex gap-2">
+              <input
+                v-model="inputToken"
+                type="text"
+                placeholder="pk.eyJ1..."
+                class="flex-1 bg-slate-50 border border-slate-200 text-xs rounded-xl px-3 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 font-mono"
+              />
+              <button
+                type="button"
+                class="px-4 py-2 rounded-xl text-xs font-bold bg-brand-blue hover:bg-blue-600 text-white flex items-center gap-1 shadow-sm transition cursor-pointer"
+                @click="applyLiveToken"
+              >
+                <Check class="w-3.5 h-3.5" />
+                <span>Lưu</span>
+              </button>
+            </div>
           </div>
         </div>
 

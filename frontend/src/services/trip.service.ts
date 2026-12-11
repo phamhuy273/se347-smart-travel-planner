@@ -32,14 +32,28 @@ export const uploadImage = async (file: File): Promise<string> => {
 };
 
 export const getTrips = (
-  params?: { tab?: 'mine' | 'all' | 'saved'; search?: string },
+  params?: { tab?: 'mine' | 'all' | 'saved' | 'shared'; search?: string },
   options?: PublicTripReadOptions,
 ) => apiClient.get<unknown, { data: Trip[] }>('/trips', { ...options, params });
 
 export const getTripById = (id: string, options?: PublicTripReadOptions) =>
   apiClient.get<unknown, { data: Trip }>(`/trips/${encodeURIComponent(id)}`, options);
 
-export const updateTrip = (id: string, data: Partial<CreateTripPayload>) => apiClient.patch<unknown, { data: Trip }>(`/trips/${id}`, data);
+export interface AddedTripDayResponse {
+  id: string;
+  trip_id: string;
+  day_number: number;
+  date: string;
+  place_items?: unknown[];
+}
+
+export const addTripDay = async (tripId: string): Promise<AddedTripDayResponse> => {
+  const res = await apiClient.post<unknown, { data: AddedTripDayResponse }>(`/trips/${tripId}/days`);
+  return res.data;
+};
+
+export const updateTrip = (id: string, data: Partial<CreateTripPayload>) =>
+  apiClient.patch<unknown, { data: Trip }>(`/trips/${id}`, data);
 
 export const deleteTrip = (id: string) => apiClient.delete(`/trips/${id}`);
 
