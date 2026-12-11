@@ -33,27 +33,41 @@ const routes: Array<RouteRecordRaw> = [
     name: 'VerifyEmail',
     component: () => import('@/views/auth/VerifyEmailView.vue'),
   },
+  {
+    path: '/share/:id',
+    name: 'SharedTrip',
+    component: () => import('@/views/trips/SharedTripView.vue'),
+    meta: { optionalAuth: true },
+  },
 
   // 2. Main Layout Routes (Màn 4 Dashboard & Màn 5 Chuyến đi)
   {
     path: '/',
     component: MainLayout,
-    meta: { requiresAuth: true },
     children: [
       {
         path: 'dashboard',
         name: 'Dashboard',
         component: () => import('@/views/dashboard/DashboardView.vue'),
+        meta: { requiresAuth: true },
       },
       {
         path: 'trips',
         name: 'MyTrips',
         component: () => import('@/views/trips/MyTripsView.vue'),
+        meta: { requiresAuth: true },
       },
       {
         path: 'profile',
         name: 'Profile',
         component: () => import('@/views/profile/ProfileView.vue'),
+        meta: { requiresAuth: true },
+      },
+      {
+        path: 'explore',
+        name: 'Explore',
+        component: () => import('@/views/explore/ExploreView.vue'),
+        meta: { optionalAuth: true },
       },
     ],
   },
@@ -102,9 +116,8 @@ router.beforeEach(async (to) => {
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
   const guestOnly = to.matched.some((record) => record.meta.guestOnly);
   const isLanding = to.path === '/';
-
   const hasSession =
-    requiresAuth || guestOnly || isLanding
+    requiresAuth || guestOnly || isLanding || to.meta.optionalAuth
       ? await ensureSession()
       : hasActiveSession();
 

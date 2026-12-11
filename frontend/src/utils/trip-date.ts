@@ -1,3 +1,5 @@
+import type { Trip } from '@/types/trip';
+
 export function formatTripDate(value: string) {
   if (!value) return '';
   const [year, month, day] = value.split('-').map(Number);
@@ -26,4 +28,9 @@ export function getTripDayCount(startDate: string, endDate: string) {
   return Number.isFinite(start) && Number.isFinite(end) && end >= start
     ? (end - start) / 86_400_000 + 1
     : 0;
+}
+
+export function getDisplayedTripDayCount(trip: Trip): number | undefined {
+  return trip._count?.days ?? trip.days?.length ??
+    (getTripDayCount(trip.start_date ?? '', trip.end_date ?? '') || undefined);
 }

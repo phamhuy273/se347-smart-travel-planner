@@ -1,4 +1,4 @@
-import apiClient from './api.client';
+import apiClient, { type PublicTripReadOptions } from './api.client';
 import type { CreateTripPayload, Trip, UnsplashPhoto } from '@/types/trip';
 
 export interface CreatedTrip {
@@ -31,10 +31,13 @@ export const uploadImage = async (file: File): Promise<string> => {
   return response?.data?.url || response?.url || '';
 };
 
-export const getTrips = (params?: { tab?: 'mine' | 'all' | 'saved' | 'shared'; search?: string }) =>
-  apiClient.get<unknown, { data: Trip[] }>('/trips', { params });
+export const getTrips = (
+  params?: { tab?: 'mine' | 'all' | 'saved' | 'shared'; search?: string },
+  options?: PublicTripReadOptions,
+) => apiClient.get<unknown, { data: Trip[] }>('/trips', { ...options, params });
 
-export const getTripById = (id: string) => apiClient.get<unknown, { data: Trip }>(`/trips/${id}`);
+export const getTripById = (id: string, options?: PublicTripReadOptions) =>
+  apiClient.get<unknown, { data: Trip }>(`/trips/${encodeURIComponent(id)}`, options);
 
 export interface AddedTripDayResponse {
   id: string;

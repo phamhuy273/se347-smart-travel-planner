@@ -23,7 +23,7 @@ const activeNav = ref<'home' | 'explore' | 'features'>('home');
 const isScrolled = ref(false);
 let lastScrollY = 0;
 
-const scrollToSection = (sectionId: 'home' | 'explore' | 'features') => {
+const scrollToSection = (sectionId: 'home' | 'features') => {
   if (sectionId === 'home') {
     // Nếu đang ở top (< 30px) thì không có gì xảy ra
     if (window.scrollY <= 30) return;
@@ -191,14 +191,13 @@ const handleGetStarted = () => {
           >
             Trang chủ
           </button>
-          <button
-            type="button"
+          <RouterLink
+            :to="{ name: 'Explore' }"
             class="transition pb-0.5 cursor-pointer outline-none"
             :class="activeNav === 'explore' ? 'text-teal-600 font-extrabold border-b-2 border-teal-600' : 'hover:text-slate-900'"
-            @click="scrollToSection('explore')"
           >
             Khám phá
-          </button>
+          </RouterLink>
           <button
             type="button"
             class="transition pb-0.5 cursor-pointer outline-none"
@@ -310,14 +309,13 @@ const handleGetStarted = () => {
               <ArrowRight class="w-3.5 h-3.5" />
             </button>
 
-            <button
-              type="button"
+            <RouterLink
+              :to="{ name: 'Explore' }"
               class="px-4 sm:px-5 py-3 rounded-full bg-white/90 hover:bg-white border border-teal-500/50 text-teal-700 text-xs font-bold shadow-xs active:scale-95 transition flex items-center gap-2 cursor-pointer"
-              @click="scrollToSection('explore')"
             >
               <Compass class="w-3.5 h-3.5 text-teal-600" />
               <span>Khám phá điểm đến</span>
-            </button>
+            </RouterLink>
           </div>
 
           <!-- Social Proof Avatars -->
@@ -439,14 +437,13 @@ const handleGetStarted = () => {
             Những điểm đến hot nhất, được yêu thích bởi cộng đồng TripPlanner
           </p>
         </div>
-        <button
-          type="button"
+        <RouterLink
+          :to="{ name: 'Explore' }"
           class="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1 hover:underline transition cursor-pointer"
-          @click="scrollToSection('explore')"
         >
           <span>Xem tất cả</span>
           <ArrowRight class="w-3.5 h-3.5" />
-        </button>
+        </RouterLink>
       </div>
 
       <!-- Destination Cards Grid (5 Cards) -->
