@@ -15,7 +15,7 @@ import { UserRole } from '@prisma/client';
 import { ChecklistsService } from './checklists.service';
 import { CreateChecklistDto } from './dto/create-checklist.dto';
 import { UpdateChecklistDto } from './dto/update-checklist.dto';
-import { TripRoleGuard } from '../places/guards/trip-role.guard';
+import { WorkspaceRoleGuard } from '../places/guards/workspace-role.guard';
 import { TripRoles } from '../places/decorators/trip-roles.decorator';
 
 @Controller('trips/:tripId/checklists')
@@ -23,14 +23,14 @@ export class ChecklistsController {
   constructor(private readonly checklistsService: ChecklistsService) {}
 
   @Get()
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER, UserRole.EDITOR, UserRole.VIEWER)
   async getChecklists(@Param('tripId', ParseUUIDPipe) tripId: string) {
     return this.checklistsService.getChecklists(tripId);
   }
 
   @Post()
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER, UserRole.EDITOR)
   async createChecklistItem(
     @Param('tripId', ParseUUIDPipe) tripId: string,
@@ -40,7 +40,7 @@ export class ChecklistsController {
   }
 
   @Patch(':itemId')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER, UserRole.EDITOR)
   async updateChecklistItem(
     @Param('tripId', ParseUUIDPipe) tripId: string,
@@ -51,7 +51,7 @@ export class ChecklistsController {
   }
 
   @Delete(':itemId')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER, UserRole.EDITOR)
   @HttpCode(HttpStatus.OK)
   async deleteChecklistItem(

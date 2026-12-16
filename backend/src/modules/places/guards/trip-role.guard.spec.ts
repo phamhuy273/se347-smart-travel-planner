@@ -1,10 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { TripRoleGuard } from './trip-role.guard';
+import { WorkspaceRoleGuard } from './workspace-role.guard';
 
-describe('TripRoleGuard', () => {
-  let guard: TripRoleGuard;
+describe('WorkspaceRoleGuard', () => {
+  let guard: WorkspaceRoleGuard;
   let reflectorMock: any;
   let prismaMock: any;
   let jwtServiceMock: any;
@@ -28,10 +28,10 @@ describe('TripRoleGuard', () => {
     };
     jwtServiceMock = { verifyAsync: vi.fn() };
     configServiceMock = {
-      get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : 'test-secret')),
+      getOrThrow: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : 'test-secret')),
     };
 
-    guard = new TripRoleGuard(reflectorMock, prismaMock, jwtServiceMock, configServiceMock);
+    guard = new WorkspaceRoleGuard(reflectorMock, prismaMock, jwtServiceMock, configServiceMock);
   });
 
   it('rejects requests without Bearer token even when NODE_ENV=development', async () => {

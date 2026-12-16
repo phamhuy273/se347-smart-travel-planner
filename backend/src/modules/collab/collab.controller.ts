@@ -18,22 +18,22 @@ import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { CreateInviteLinkDto } from './dto/create-invite-link.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { TripRoleGuard } from '../places/guards/trip-role.guard';
+import { WorkspaceRoleGuard } from '../places/guards/workspace-role.guard';
 import { TripRoles } from '../places/decorators/trip-roles.decorator';
 
-@Controller()
+@Controller('workspace')
 export class CollabController {
   constructor(private readonly collabService: CollabService) {}
 
   @Get('trips/:tripId/members')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER, UserRole.EDITOR, UserRole.VIEWER)
   async getMembers(@Param('tripId', ParseUUIDPipe) tripId: string) {
     return this.collabService.getMembers(tripId);
   }
 
   @Post('trips/:tripId/members')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER)
   async inviteMember(
     @Param('tripId', ParseUUIDPipe) tripId: string,
@@ -44,7 +44,7 @@ export class CollabController {
   }
 
   @Patch('trips/:tripId/members/:memberId')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER)
   async updateMemberRole(
     @Param('tripId', ParseUUIDPipe) tripId: string,
@@ -66,14 +66,14 @@ export class CollabController {
   }
 
   @Get('trips/:tripId/invites')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER)
   async getInviteLinks(@Param('tripId', ParseUUIDPipe) tripId: string) {
     return this.collabService.getInviteLinks(tripId);
   }
 
   @Post('trips/:tripId/invites')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER)
   async createInviteLink(
     @Param('tripId', ParseUUIDPipe) tripId: string,
@@ -83,7 +83,7 @@ export class CollabController {
   }
 
   @Patch('trips/:tripId/invites/:inviteId/toggle')
-  @UseGuards(TripRoleGuard)
+  @UseGuards(WorkspaceRoleGuard)
   @TripRoles(UserRole.OWNER)
   async toggleInviteLink(
     @Param('tripId', ParseUUIDPipe) tripId: string,

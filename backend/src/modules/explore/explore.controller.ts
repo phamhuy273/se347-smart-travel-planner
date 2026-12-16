@@ -35,8 +35,7 @@ export class ExploreController {
     const token = authHeader.split(' ')[1];
     try {
       const secret =
-        this.configService.get<string>('JWT_SECRET') ||
-        'super_secret_wanderflow_jwt_key_2026_se347_development';
+        this.configService.getOrThrow<string>('JWT_SECRET');
       const payload: any = await this.jwtService.verifyAsync(token, { secret });
       return payload?.sub || payload?.userId || payload?.id || null;
     } catch {

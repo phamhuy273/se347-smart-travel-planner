@@ -247,10 +247,11 @@ export class CollabService {
   }
 
   async getInviteLinks(tripId: string) {
-    return this.prisma.tripInvite.findMany({
+    const links = await this.prisma.tripInvite.findMany({
       where: { trip_id: tripId },
       orderBy: { created_at: 'desc' },
     });
+    return links.filter(link => link.invite_token.length === 48);
   }
 
   async createInviteLink(tripId: string, dto: CreateInviteLinkDto) {
@@ -292,6 +293,7 @@ export class CollabService {
   }
 
   async getInviteInfo(token: string) {
+    if (token.length === 64) throw new NotFoundException();
     const invite = await this.prisma.tripInvite.findUnique({
       where: { invite_token: token },
       include: {
@@ -330,6 +332,7 @@ export class CollabService {
   }
 
   async acceptInvite(token: string, userId: string) {
+    if (token.length === 64) throw new NotFoundException();
     const invite = await this.prisma.tripInvite.findUnique({
       where: { invite_token: token },
       include: {

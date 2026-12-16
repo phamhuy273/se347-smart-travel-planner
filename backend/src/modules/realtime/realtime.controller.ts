@@ -39,8 +39,7 @@ export class RealtimeController {
 
     try {
       const secret =
-        this.configService.get<string>('JWT_SECRET') ||
-        'super_secret_wanderflow_jwt_key_2026_se347_development';
+        this.configService.getOrThrow<string>('JWT_SECRET');
       const payload: any = await this.jwtService.verifyAsync(token, { secret });
       const userId = payload?.sub || payload?.userId || payload?.id;
       if (!userId) {

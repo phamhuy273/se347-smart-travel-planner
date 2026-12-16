@@ -30,27 +30,27 @@ const unwrap = (res: any) => res?.data ?? res;
 
 export const collabService = {
   async getMembers(tripId: string) {
-    const res = await apiClient.get(`/trips/${tripId}/members`);
+    const res = await apiClient.get(`/workspace/trips/${tripId}/members`);
     return unwrap(res);
   },
 
   async inviteMemberByEmail(tripId: string, email: string, role: 'EDITOR' | 'VIEWER') {
-    const res = await apiClient.post(`/trips/${tripId}/members`, { email, role });
+    const res = await apiClient.post(`/workspace/trips/${tripId}/members`, { email, role });
     return unwrap(res);
   },
 
   async updateMemberRole(tripId: string, memberId: string, role: 'EDITOR' | 'VIEWER') {
-    const res = await apiClient.patch(`/trips/${tripId}/members/${memberId}`, { role });
+    const res = await apiClient.patch(`/workspace/trips/${tripId}/members/${memberId}`, { role });
     return unwrap(res);
   },
 
   async removeMember(tripId: string, memberId: string) {
-    const res = await apiClient.delete(`/trips/${tripId}/members/${memberId}`);
+    const res = await apiClient.delete(`/workspace/trips/${tripId}/members/${memberId}`);
     return unwrap(res);
   },
 
   async getInviteLinks(tripId: string): Promise<CollabInviteLink[]> {
-    const res = await apiClient.get(`/trips/${tripId}/invites`);
+    const res = await apiClient.get(`/workspace/trips/${tripId}/invites`);
     return unwrap(res);
   },
 
@@ -58,22 +58,22 @@ export const collabService = {
     tripId: string,
     payload: { role?: 'EDITOR' | 'VIEWER'; expires_in_days?: number } = {},
   ): Promise<CollabInviteLink> {
-    const res = await apiClient.post(`/trips/${tripId}/invites`, payload);
+    const res = await apiClient.post(`/workspace/trips/${tripId}/invites`, payload);
     return unwrap(res);
   },
 
   async toggleInviteLink(tripId: string, inviteId: string): Promise<CollabInviteLink> {
-    const res = await apiClient.patch(`/trips/${tripId}/invites/${inviteId}/toggle`);
+    const res = await apiClient.patch(`/workspace/trips/${tripId}/invites/${inviteId}/toggle`);
     return unwrap(res);
   },
 
   async getInviteInfo(token: string) {
-    const res = await apiClient.get(`/invites/${token}`);
+    const res = await apiClient.get(`/workspace/invites/${token}`);
     return unwrap(res);
   },
 
   async acceptInvite(token: string) {
-    const res = await apiClient.post(`/invites/${token}/accept`);
+    const res = await apiClient.post(`/workspace/invites/${token}/accept`);
     return unwrap(res);
   },
 };

@@ -132,6 +132,9 @@ const handleChangePassword = async () => {
       new_password: passwordForm.new_password,
     });
     const data = res?.data || res;
+    if (data?.accessToken && authStore.user) {
+      authStore.setAuth(data.accessToken, data.user ?? authStore.user);
+    }
     passwordSuccess.value = data?.message || 'Đổi mật khẩu thành công!';
     toastStore.success(passwordSuccess.value);
     passwordForm.current_password = '';

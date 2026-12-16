@@ -2,9 +2,9 @@ import { IsEnum, IsOptional, IsString } from 'class-validator';
 
 export enum TripTab {
   MINE = 'mine',
-  SHARED = 'shared',
   ALL = 'all',
   SAVED = 'saved',
+  SHARED = 'shared',
 }
 
 export class GetTripsQueryDto {
