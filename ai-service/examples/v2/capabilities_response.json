@@ -1,0 +1,53 @@
+{
+  "status": "ok",
+  "data_mode": "fixture",
+  "checked_at": "2026-10-29T05:03:04.963291Z",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "intercity_modes": [
+    {
+      "mode": "car",
+      "capability": "supported"
+    },
+    {
+      "mode": "motorbike",
+      "capability": "supported"
+    },
+    {
+      "mode": "coach",
+      "capability": "unavailable"
+    },
+    {
+      "mode": "train",
+      "capability": "unavailable"
+    },
+    {
+      "mode": "flight",
+      "capability": "unavailable"
+    },
+    {
+      "mode": "walk",
+      "capability": "unavailable"
+    }
+  ],
+  "local_modes": [
+    {
+      "mode": "car",
+      "capability": "supported"
+    },
+    {
+      "mode": "motorbike",
+      "capability": "supported"
+    },
+    {
+      "mode": "walk",
+      "capability": "supported"
+    }
+  ],
+  "limits": {
+    "external_http_calls": 32,
+    "model_calls": 5,
+    "total_tokens": 16000,
+    "warm_deadline_seconds": 90,
+    "max_concurrent_plans": 2
+  }
+}

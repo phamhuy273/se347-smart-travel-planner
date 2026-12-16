@@ -1,21 +1,49 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  Search,
+  X,
+  Plus,
+  Layers,
+  Compass,
+  Users,
+  Bookmark,
+  Map as MapIcon,
+  ArrowRight,
+  AlertCircle,
+} from 'lucide-vue-next';
 import TripCard from '@/components/trips/TripCard.vue';
 import CreateTripModal from '@/components/trips/CreateTripModal.vue';
+import EditTripModal from '@/components/trips/EditTripModal.vue';
 import type { Trip } from '@/types/trip';
 import { getTrips, deleteTrip } from '@/services/trip.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useActivityStore } from '@/stores/activity.store';
+import { useToastStore } from '@/stores/toast.store';
 
-const img = (name: string) => new URL(`../../assets/my_planner/${name}`, import.meta.url).href;
-
+const router = useRouter();
 const authStore = useAuthStore();
 const activityStore = useActivityStore();
+const toastStore = useToastStore();
 
-const tabs = ['Tất cả', 'Của tôi', 'Đã lưu'];
-const activeTab = ref('Của tôi');
+const tabs = [
+  { id: 'Tất cả', label: 'Tất cả', icon: Layers },
+  { id: 'Của tôi', label: 'Của tôi', icon: Compass },
+  { id: 'Được mời', label: 'Được mời', icon: Users },
+  { id: 'Đã lưu', label: 'Đã lưu', icon: Bookmark },
+] as const;
+
+const activeTab = ref<(typeof tabs)[number]['id']>('Của tôi');
 const query = ref('');
-const createModalOpen = ref(false);
+const route = useRoute();
+const startWithAi = ref(route.query.create === 'ai');
+const createModalOpen = ref(startWithAi.value);
+function closeCreate() {
+  createModalOpen.value = false;
+  startWithAi.value = false;
+}
+const editingTrip = ref<Trip | null>(null);
 const tripList = ref<Trip[]>([]);
 const loading = ref(false);
 const error = ref('');
@@ -27,7 +55,9 @@ const mapTripFromApi = (t: any): Trip => {
   const formatDate = (d: Date) => d.toLocaleDateString('vi-VN');
   const dates = start && end ? `${formatDate(start)} - ${formatDate(end)}` : t.dates || '';
   const daysCount = t._count?.days || t.days?.length || 0;
-  const isOwner = authStore.user?.id && t.owner_id === authStore.user.id;
+  const isOwner = Boolean(t.my_role === 'OWNER' || (authStore.user?.id && t.owner_id === authStore.user.id));
+  const isShared = Boolean(!isOwner && (t.my_role === 'EDITOR' || t.my_role === 'VIEWER'));
+  const isSaved = Boolean(t.bookmarked || t.is_bookmarked);
 
   return {
     id: t.id,
@@ -35,14 +65,24 @@ const mapTripFromApi = (t: any): Trip => {
     dates,
     duration: daysCount > 0 ? `${daysCount} ngày` : t.duration,
     members: t.members_count || 1,
+    members_count: t.members_count || 1,
     location: t.destination || t.location,
     destination: t.destination,
     author: ownerName,
     owner: t.owner,
-    image: t.cover_image_url || t.image || 'DaLat.png',
+    image: t.cover_image_url || t.image || '',
     cover_image_url: t.cover_image_url,
-    status: 'Đang lên kế hoạch',
-    secondary: isOwner ? 'Của tôi' : t.bookmarked || t.is_bookmarked ? 'Đã lưu' : undefined,
+    status:
+      t.visibility === 'PUBLIC'
+        ? 'Công khai'
+        : t.visibility === 'UNLISTED'
+        ? 'Chia sẻ qua link'
+        : 'Đang lên kế hoạch',
+    secondary: isOwner ? 'Của tôi' : isShared ? 'Được mời' : isSaved ? 'Đã lưu' : undefined,
+    my_role: t.my_role ?? (isOwner ? 'OWNER' : null),
+    is_bookmarked: isSaved,
+    visibility: t.visibility,
+    description: t.description,
     start_date: t.start_date,
     end_date: t.end_date,
     days: t.days,
@@ -57,6 +97,7 @@ const fetchTrips = async () => {
     const tabMap: Record<string, string> = {
       'Tất cả': 'all',
       'Của tôi': 'mine',
+      'Được mời': 'shared',
       'Đã lưu': 'saved',
     };
     const response: any = await getTrips({ tab: tabMap[activeTab.value] });
@@ -64,20 +105,29 @@ const fetchTrips = async () => {
     const list = Array.isArray(data) ? data : data?.trips || [];
     tripList.value = list.map((t: any) => mapTripFromApi(t));
   } catch (err: any) {
-    error.value = err?.message || 'Không thể tải danh sách chuyến đi';
+    error.value = err?.message || 'Không thể tải danh sách chuyến đi.';
   } finally {
     loading.value = false;
   }
 };
 
 onMounted(() => {
+  if (startWithAi.value) {
+    const query = { ...route.query };
+    delete query.create;
+    router.replace({ query });
+  }
   fetchTrips();
 });
 
 const visibleTrips = computed(() => {
   const q = query.value.trim().toLocaleLowerCase('vi');
   if (!q) return tripList.value;
-  return tripList.value.filter((t) => t.title.toLocaleLowerCase('vi').includes(q));
+  return tripList.value.filter(
+    (t) =>
+      t.title.toLocaleLowerCase('vi').includes(q) ||
+      (t.destination || t.location || '').toLocaleLowerCase('vi').includes(q),
+  );
 });
 
 const onTripCreated = (trip: Trip) => {
@@ -85,9 +135,20 @@ const onTripCreated = (trip: Trip) => {
   fetchTrips().catch(() => {});
 };
 
+const onEditTrip = (trip: Trip) => {
+  editingTrip.value = trip;
+};
+
+const onTripUpdated = () => {
+  editingTrip.value = null;
+  fetchTrips().catch(() => {});
+};
+
 const onDeleteTrip = async (trip: Trip) => {
   if (!trip.id) return;
-  const isConfirmed = window.confirm(`Bạn có chắc chắn muốn xóa chuyến đi "${trip.title}" không? Hành động này không thể hoàn tác.`);
+  const isConfirmed = window.confirm(
+    `Bạn có chắc chắn muốn xóa chuyến đi "${trip.title}" không? Hành động này không thể hoàn tác.`,
+  );
   if (!isConfirmed) return;
 
   try {
@@ -97,96 +158,177 @@ const onDeleteTrip = async (trip: Trip) => {
       type: 'DELETE_TRIP',
       text: `Bạn đã xóa chuyến đi "${trip.title}"`,
     });
+    toastStore.success(`Đã xóa chuyến đi "${trip.title}".`);
   } catch (err: any) {
-    alert(err?.message || 'Không thể xóa chuyến đi.');
+    toastStore.error(err?.message || 'Không thể xóa chuyến đi.');
   }
 };
 </script>
 
 <template>
-  <section class="content-panel">
-    <div class="content-heading">
-      <h1>Chuyến đi của tôi</h1>
-      <label class="trip-search">
-        <img :src="img('icon_search.svg')" alt="" />
-        <input v-model="query" placeholder="Tìm tên chuyến đi" aria-label="Tìm tên chuyến đi" />
-      </label>
+  <section class="mx-auto w-full max-w-7xl sm:px-2 sm:py-2 lg:px-4 space-y-5">
+    <div class="bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 space-y-5">
+      <!-- Top Header -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 class="page-heading mt-0.5 flex items-center gap-2.5">
+            <span>Chuyến đi của tôi</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-xs font-bold border border-teal-100">
+              {{ visibleTrips.length }}
+            </span>
+          </h1>
+        </div>
 
-    <CreateTripModal v-if="createModalOpen" @close="createModalOpen = false" @created="onTripCreated" />
-    </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Search input -->
+          <div class="relative min-w-0 flex-auto max-sm:basis-full sm:w-64">
+            <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              v-model="query"
+              type="text"
+              placeholder="Tìm tên hoặc điểm đến..."
+              aria-label="Tìm tên chuyến đi"
+              class="w-full pl-9 pr-8 toolbar-field bg-slate-50 transition"
+            />
+            <button
+              v-if="query"
+              type="button"
+              aria-label="Xóa từ khóa"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer"
+              @click="query = ''"
+            >
+              <X class="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-    <div class="tabs" role="tablist">
-      <button
-        v-for="tab in tabs"
-        :key="tab"
-        type="button"
-        role="tab"
-        :class="{ active: activeTab === tab }"
-        :aria-selected="activeTab === tab"
-        @click="activeTab = tab; fetchTrips()"
+          <button
+            type="button"
+            class="action-button max-sm:w-full rounded-full bg-teal-700 hover:bg-teal-800"
+            @click="createModalOpen = true"
+          >
+            <Plus class="w-4 h-4" />
+            <span>Tạo chuyến đi</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Segmented Pill Tabs -->
+      <div class="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-200 max-sm:grid max-sm:grid-cols-2" role="tablist">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
+          :class="[
+            'px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap max-sm:px-1',
+            activeTab === tab.id
+              ? 'bg-teal-700 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+          ]"
+          @click="activeTab = tab.id; fetchTrips()"
+        >
+          <component :is="tab.icon" class="w-3.5 h-3.5 max-[370px]:hidden" />
+          <span>{{ tab.label }}</span>
+        </button>
+      </div>
+
+      <!-- Error Banner -->
+      <div
+        v-if="error"
+        class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2 font-medium"
       >
-        {{ tab }}
-      </button>
-    </div>
-    <div class="tab-lines" aria-hidden="true">
-      <img class="base-line" :src="img('line1.svg')" alt="" />
-      <!-- <img class="active-line" :src="img('409b2.svg')" alt="" /> -->
+        <AlertCircle class="w-4 h-4 flex-shrink-0" />
+        <span>{{ error }}</span>
+      </div>
+
+      <!-- Skeleton Loading Grid -->
+      <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div
+          v-for="n in 3"
+          :key="n"
+          class="rounded-2xl border border-slate-200/70 bg-white overflow-hidden animate-pulse"
+        >
+          <div class="h-44 bg-slate-200/80"></div>
+          <div class="p-4 space-y-3">
+            <div class="h-3 bg-slate-200 rounded-full w-2/3"></div>
+            <div class="h-3 bg-slate-100 rounded-full w-1/2"></div>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div class="h-6 w-24 bg-slate-200 rounded-full"></div>
+              <div class="h-7 w-24 bg-slate-200 rounded-full"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rich Empty States -->
+      <div
+        v-else-if="visibleTrips.length === 0"
+        class="py-14 px-4 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 text-center space-y-3"
+      >
+        <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
+          <MapIcon class="w-6 h-6" />
+        </div>
+        <div class="space-y-1">
+          <h2 class="text-base font-bold text-slate-900">
+            {{
+              query
+                ? 'Không tìm thấy chuyến đi phù hợp'
+                : activeTab === 'Đã lưu'
+                ? 'Chưa có lịch trình nào được lưu'
+                : activeTab === 'Được mời'
+                ? 'Chưa có lời mời cộng tác nào'
+                : 'Bạn chưa có chuyến đi nào'
+            }}
+          </h2>
+          <p class="text-xs text-slate-500 max-w-md mx-auto">
+            {{
+              query
+                ? 'Thử đổi từ khóa tìm kiếm hoặc chuyển sang tab Tất cả.'
+                : activeTab === 'Đã lưu'
+                ? 'Mở Khám phá để lưu lịch trình từ cộng đồng TripPlanner.'
+                : activeTab === 'Được mời'
+                ? 'Khi bạn bè gửi link mời hoặc thêm email của bạn vào chuyến đi, hành trình sẽ hiện tại đây.'
+                : 'Bắt đầu tạo hành trình mới với bản đồ tương tác, kéo-thả địa điểm và checklist hành lý.'
+            }}
+          </p>
+        </div>
+        <div class="pt-1 flex justify-center">
+          <button
+            v-if="activeTab === 'Đã lưu'"
+            type="button"
+            class="px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+            @click="router.push('/explore')"
+          >
+            <Compass class="w-3.5 h-3.5" />
+            <span>Đi tới Khám phá</span>
+            <ArrowRight class="w-3.5 h-3.5" />
+          </button>
+          <button
+            v-else-if="activeTab !== 'Được mời' && !query"
+            type="button"
+            class="px-4 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+            @click="createModalOpen = true"
+          >
+            <Plus class="w-4 h-4" />
+            <span>Tạo chuyến đi đầu tiên</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Trip Cards Grid -->
+      <div v-else class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
+        <TripCard
+          v-for="trip in visibleTrips"
+          :key="trip.id || trip.title"
+          :trip="trip"
+          @edit="onEditTrip"
+          @delete="onDeleteTrip"
+        />
+      </div>
     </div>
 
-    <div class="trip-grid">
-      <TripCard
-        v-for="trip in visibleTrips"
-        :key="trip.id || trip.title"
-        :trip="trip"
-        @delete="onDeleteTrip"
-      />
-      <p v-if="loading" class="empty-state">Đang tải...</p>
-      <p v-else-if="error" class="empty-state">{{ error }}</p>
-      <p v-else-if="visibleTrips.length === 0" class="empty-state">Không tìm thấy chuyến đi phù hợp.</p>
-    </div>
-    
-    <button
-        class="create-trip-fab"
-        type="button"
-        aria-label="Tạo chuyến đi mới"
-        :aria-expanded="createModalOpen"
-        @click="createModalOpen = true"
-      >
-        <span aria-hidden="true">+</span>
-    </button>
+    <CreateTripModal v-if="createModalOpen"  :start-with-ai="startWithAi" @close="closeCreate" @created="onTripCreated" />
+    <EditTripModal v-if="editingTrip" :trip="editingTrip" @close="editingTrip = null" @updated="onTripUpdated" />
   </section>
 </template>
-
-<style scoped>
-.content-panel { border-radius: 20px; background: rgb(255 255 255 / 85%); padding: 21px 31px 46px 30px; font-family: 'Be Vietnam Pro', sans-serif; }
-.content-heading { display: flex; align-items: center; justify-content: space-between; }
-.content-heading h1 { margin: 0; font-size: 22px; font-weight: 900; }
-.trip-search { display: flex; align-items: center; width: 280px; height: 36px; padding: 0 8px; border: 0.2px solid #333; border-radius: 20px; background: #fffef6; box-shadow: 0 1px 4px rgb(0 0 0 / 25%); }
-.trip-search img { width: 24px; height: 22px; }
-.trip-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding-left: 5px; color: #757d6f; font-size: 14px; }
-.tabs { display: flex; align-items: center; gap: 2px; height: 49px; padding-left: 2px; font-weight: 500; }
-.tabs button { min-width: 145px; height: 29px; border: 0; border-radius: 20px; background: transparent; font-size: 16px; cursor: pointer; }
-.tabs button.active { background: rgb(107 195 242 / 51%); }
-.tab-lines { position: relative; height: 1px; }
-.tab-lines img { position: absolute; top: 0; display: block; }
-.tab-lines .base-line { left: 0; width: 100%; height: 1px; }
-.tab-lines .active-line { left: 145px; width: 149px; height: 3px; transform: translateY(-1px); }
-.trip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px 19px; padding-top: 16px; align-items: start; }
-.empty-state { grid-column: 1 / -1; margin: 55px 0; color: #757d6f; text-align: center; font-weight: 500; }
-.create-trip-fab { position: fixed; z-index: 30; right: 34px; bottom: 30px; display: grid; width: 66px; height: 66px; place-items: center; border: 4px solid rgb(255 255 255 / 88%); border-radius: 50%; background: #128078; box-shadow: 0 8px 22px rgb(4 59 92 / 34%), 0 0 0 4px rgb(107 195 242 / 38%); color: white; cursor: pointer; transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease; }
-.create-trip-fab span { transform: translateY(-2px); font-size: 42px; font-weight: 400; line-height: 1; }
-.create-trip-fab:hover { transform: translateY(-3px) scale(1.03); background: #0d716a; box-shadow: 0 12px 26px rgb(4 59 92 / 38%), 0 0 0 5px rgb(107 195 242 / 45%); }
-.create-trip-fab:focus-visible { outline: 3px solid #043b5c; outline-offset: 5px; }
-
-@media (max-width: 760px) {
-  .create-trip-fab { right: 21px; bottom: 22px; width: 58px; height: 58px; }
-  .create-trip-fab span { font-size: 37px; }
-}
-@media (max-width: 1100px) { .trip-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) {
-  .content-heading { flex-direction: column; align-items: stretch; gap: 15px; }
-  .trip-search { width: 100%; }
-  .tabs { overflow-x: auto; }
-  .tab-lines { display: none; }
-}
-</style>

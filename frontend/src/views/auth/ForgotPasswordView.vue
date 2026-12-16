@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TripLogo from '@/components/common/TripLogo.vue';
 import { ref, reactive, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { Mail, Lock, Eye, EyeOff, Home, ArrowRight, ArrowLeft, CheckCircle2, AlertCircle, KeyRound, Sparkles, RefreshCw, ShieldCheck } from 'lucide-vue-next';
@@ -185,8 +186,8 @@ const validateStep3 = () => {
   } else if (form.newPassword.length < 8) {
     errors.newPassword = 'Mật khẩu phải có tối thiểu 8 ký tự';
     isValid = false;
-  } else if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(form.newPassword)) {
-    errors.newPassword = 'Mật khẩu cần ít nhất 1 chữ hoa, 1 chữ thường và 1 chữ số';
+  } else if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z\d])/.test(form.newPassword)) {
+    errors.newPassword = 'Mật khẩu cần ít nhất 1 chữ hoa, 1 chữ thường, 1 chữ số và 1 ký tự đặc biệt';
     isValid = false;
   }
 
@@ -251,9 +252,7 @@ const handleResetPassword = async () => {
         <span>Trang chủ</span>
       </router-link>
 
-      <span class="text-xl sm:text-2xl font-black tracking-tight text-white drop-shadow-md">
-        Trip<span class="text-brand-blue">Planner</span>
-      </span>
+      <router-link to="/" class="rounded-xl bg-white px-3 py-2 dark:bg-slate-900"><TripLogo /></router-link>
     </header>
 
     <!-- Main Container Card -->
@@ -369,7 +368,7 @@ const handleResetPassword = async () => {
                     type="email"
                     placeholder="ví_dụ@gmail.com"
                     autocomplete="email"
-                    class="w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                    class="w-full pl-10 pr-3.5 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                     :class="errors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                 </div>
@@ -381,7 +380,7 @@ const handleResetPassword = async () => {
               <button
                 type="submit"
                 :disabled="isLoading"
-                class="w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center justify-center gap-2 transition active:scale-98 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+                class="auth-action from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] shadow-orange-500/20"
               >
                 <span v-if="isLoading">Đang gửi mã...</span>
                 <template v-else>
@@ -444,7 +443,7 @@ const handleResetPassword = async () => {
             <button
               type="button"
               :disabled="isLoading"
-              class="w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white text-xs font-bold shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition active:scale-98 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+              class="auth-action from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 shadow-teal-600/20"
               @click="handleVerifyOtp"
             >
               <span v-if="isLoading">Đang kiểm tra...</span>
@@ -504,7 +503,7 @@ const handleResetPassword = async () => {
                     v-model="form.newPassword"
                     :type="showNewPassword ? 'text' : 'password'"
                     placeholder="Tối thiểu 8 ký tự (hoa, thường, số)"
-                    class="w-full pl-10 pr-10 py-2.5 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                    class="w-full pl-10 pr-10 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                     :class="errors.newPassword ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                   <button
@@ -532,7 +531,7 @@ const handleResetPassword = async () => {
                     v-model="form.confirmPassword"
                     :type="showConfirmPassword ? 'text' : 'password'"
                     placeholder="Xác nhận lại mật khẩu mới"
-                    class="w-full pl-10 pr-10 py-2.5 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                    class="w-full pl-10 pr-10 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                     :class="errors.confirmPassword ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                   <button
@@ -553,7 +552,7 @@ const handleResetPassword = async () => {
               <button
                 type="submit"
                 :disabled="isLoading"
-                class="w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white text-xs font-bold shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition active:scale-98 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer mt-4"
+                class="auth-action from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 shadow-teal-600/20 mt-4"
               >
                 <span v-if="isLoading">Đang lưu thay đổi...</span>
                 <template v-else>
@@ -582,7 +581,7 @@ const handleResetPassword = async () => {
 
     <!-- Mini Footer -->
     <footer class="relative z-20 py-4 text-center text-xs text-white/80">
-      TripPlanner © 2026 WanderFlow. Khám phá trọn vẹn từng chuyến đi.
+      © 2026 TripPlanner
     </footer>
   </div>
 </template>

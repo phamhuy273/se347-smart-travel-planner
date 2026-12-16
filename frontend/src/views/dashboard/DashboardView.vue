@@ -5,6 +5,8 @@ import { useAuthStore } from '@/stores/auth.store';
 import CreateTripModal from '@/components/trips/CreateTripModal.vue';
 import { useActivityStore } from '@/stores/activity.store';
 import { getUpcomingTrip, getTripStatistics, uploadImage, updateTrip } from '@/services/trip.service';
+import { checklistService, CHECKLIST_CATEGORIES } from '@/services/checklist.service';
+import { exploreService } from '@/services/explore.service';
 import {
   Compass,
   Clock,
@@ -22,13 +24,12 @@ import {
   Edit3,
   Save,
   Eye,
-  Send,
   X,
   Camera,
   Loader2,
   Trash2,
 } from 'lucide-vue-next';
-import phuQuocCover from '@/assets/trips/phu-quoc-cover.png';
+import defaultCover from '@/assets/landing-bg.png';
 import mekongDeltaImage from '@/assets/trips/mekong-delta.jpg';
 import baliImage from '@/assets/trips/bali.jpg';
 import coastalEscapeImage from '@/assets/trips/coastal-escape.jpg';
@@ -99,6 +100,7 @@ onMounted(async () => {
     fetchUpcomingTrip(),
     fetchStatistics(),
     activityStore.loadActivities(),
+    fetchFeaturedExploreTrips(),
   ]);
 });
 
@@ -248,7 +250,7 @@ const mapUpcomingTrip = (trip: any) => {
     dateRange,
     daysLeft,
     members: trip.members_count || 1,
-    coverImage: trip.cover_image_url || trip.coverImage || phuQuocCover,
+    coverImage: trip.cover_image_url || trip.coverImage || defaultCover,
   };
 };
 
@@ -258,47 +260,52 @@ const openUpcomingTrip = () => {
   }
 };
 
-// ─── Interactive & Persisted Checklist ───────────────────────────
+// ─── Interactive & DB-Backed Checklist ───────────────────────────
 interface ChecklistItem {
   id: string | number;
   text: string;
+  category?: string;
   done: boolean;
 }
 
 const checklist = ref<ChecklistItem[]>([]);
-
 const newItemText = ref('');
+const newItemCategory = ref<string>(CHECKLIST_CATEGORIES[0]);
 
-const loadChecklist = () => {
-  const tripKey = upcomingTrip.value?.id
-    ? `wanderflow_checklist_${upcomingTrip.value.id}`
-    : 'wanderflow_checklist_default';
+const loadChecklist = async () => {
+  const tripId = upcomingTrip.value?.id;
+  if (tripId) {
+    try {
+      const apiItems = await checklistService.getChecklists(tripId);
+      checklist.value = (apiItems || []).map((i) => ({
+        id: i.id,
+        text: i.item_name,
+        category: i.category || 'Đồ dùng cá nhân',
+        done: i.is_checked,
+      }));
+      return;
+    } catch {
+      // Fallback gracefully if network fails
+    }
+  }
+
+  const tripKey = tripId ? `wanderflow_checklist_${tripId}` : 'wanderflow_checklist_default';
   const saved = localStorage.getItem(tripKey);
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) {
-        // Nếu là danh sách mock mặc định cũ (5 món Đặt vé máy bay...) thì dọn sạch để danh sách trống
-        const isOldDefaultList =
-          parsed.length === 5 &&
-          parsed.some((i: ChecklistItem) => i.text === 'Đặt vé máy bay') &&
-          parsed.some((i: ChecklistItem) => i.text === 'Cài app bản đồ offline');
-
-        if (!isOldDefaultList) {
-          checklist.value = parsed;
-          return;
-        } else {
-          localStorage.removeItem(tripKey);
-        }
+        checklist.value = parsed;
+        return;
       }
-    } catch (e) {
-      console.error('Failed to parse checklist', e);
+    } catch {
+      // ignore
     }
   }
   checklist.value = [];
 };
 
-const saveChecklist = () => {
+const saveChecklistLocal = () => {
   const tripKey = upcomingTrip.value?.id
     ? `wanderflow_checklist_${upcomingTrip.value.id}`
     : 'wanderflow_checklist_default';
@@ -307,39 +314,87 @@ const saveChecklist = () => {
 
 const checklistDone = computed(() => checklist.value.filter((c) => c.done).length);
 
-const toggleCheck = (id: string | number) => {
+const toggleCheck = async (id: string | number) => {
   const item = checklist.value.find((c) => c.id === id);
-  if (item) {
-    item.done = !item.done;
-    saveChecklist();
-    if (item.done) {
-      activityStore.addActivity({
-        type: 'CHECKLIST',
-        text: `Bạn đã chuẩn bị xong: "${item.text}"`,
-      });
+  if (!item) return;
+
+  const nextDone = !item.done;
+  item.done = nextDone;
+
+  if (upcomingTrip.value?.id && typeof id === 'string' && !id.startsWith('local-')) {
+    try {
+      await checklistService.updateItem(upcomingTrip.value.id, id, { is_checked: nextDone });
+    } catch {
+      item.done = !nextDone;
+      return;
     }
+  } else {
+    saveChecklistLocal();
+  }
+
+  if (item.done) {
+    activityStore.addActivity({
+      type: 'CHECKLIST',
+      text: `Bạn đã chuẩn bị xong: "${item.text}"`,
+    });
   }
 };
 
-const addChecklistItem = () => {
+const addChecklistItem = async () => {
   const text = newItemText.value.trim();
   if (!text) return;
+
+  const tripId = upcomingTrip.value?.id;
+  if (tripId) {
+    try {
+      const created = await checklistService.addItem(tripId, {
+        item_name: text,
+        category: newItemCategory.value,
+      });
+      checklist.value.push({
+        id: created.id,
+        text: created.item_name,
+        category: created.category || newItemCategory.value,
+        done: created.is_checked,
+      });
+      newItemText.value = '';
+      activityStore.addActivity({
+        type: 'CHECKLIST',
+        text: `Bạn đã thêm mục chuẩn bị: "${text}"`,
+      });
+      return;
+    } catch {
+      // Fallback below
+    }
+  }
+
   checklist.value.push({
-    id: Date.now().toString(),
+    id: `local-${Date.now()}`,
     text,
+    category: newItemCategory.value,
     done: false,
   });
   newItemText.value = '';
-  saveChecklist();
+  saveChecklistLocal();
   activityStore.addActivity({
     type: 'CHECKLIST',
     text: `Bạn đã thêm mục chuẩn bị: "${text}"`,
   });
 };
 
-const removeChecklistItem = (id: string | number) => {
+const removeChecklistItem = async (id: string | number) => {
+  const prev = [...checklist.value];
   checklist.value = checklist.value.filter((c) => c.id !== id);
-  saveChecklist();
+
+  if (upcomingTrip.value?.id && typeof id === 'string' && !id.startsWith('local-')) {
+    try {
+      await checklistService.deleteItem(upcomingTrip.value.id, id);
+    } catch {
+      checklist.value = prev;
+    }
+  } else {
+    saveChecklistLocal();
+  }
 };
 
 // ─── Real Activity Icon Resolver ────────────────────────────────
@@ -402,8 +457,16 @@ const fetchStatistics = async () => {
   }
 };
 
-// ─── Mock Data: Featured Itineraries ─────────────────────────────
-const featuredTrips = ref([
+// ─── Featured Itineraries (Real Explore API + Curated Fallback) ─
+const featuredTrips = ref<Array<{
+  id: string | number;
+  title: string;
+  duration: string;
+  rating: string | number;
+  saves: number;
+  image: string;
+  isReal?: boolean;
+}>>([
   {
     id: 1,
     title: 'Hương vị miền Tây',
@@ -446,6 +509,25 @@ const featuredTrips = ref([
   },
 ]);
 
+const fetchFeaturedExploreTrips = async () => {
+  try {
+    const res = await exploreService.getExploreTrips({ sort: 'popular', limit: 6 });
+    if (res?.items && res.items.length > 0) {
+      featuredTrips.value = res.items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        duration: `${item.days_count} ngày`,
+        rating: item.likes_count,
+        saves: item.bookmarks_count + item.clone_count,
+        image: item.cover_image_url || defaultCover,
+        isReal: true,
+      }));
+    }
+  } catch {
+    // keep curated fallback cards if no public explore trips yet
+  }
+};
+
 // Featured trips scroll
 const featuredScroller = ref<HTMLElement | null>(null);
 
@@ -463,41 +545,37 @@ const scrollFeatured = (direction: 'left' | 'right') => {
 <template>
   <div class="flex flex-col gap-4 pb-4">
     <!-- Greeting -->
-    <h2 class="text-xl font-bold text-slate-800">Chào, {{ authStore.displayName }}! 👋</h2>
+    <h1 class="page-heading">Chào {{ authStore.displayName }}!</h1>
     <!-- ═══════════════════════════════════════════════════════════
          1. BANNER — Khám phá điểm đến mới
          ═══════════════════════════════════════════════════════════ -->
     <div
-      class="relative -mr-5 min-h-[60px] overflow-hidden rounded-2xl bg-gradient-to-r from-[#159e9b] to-[#31c6c1] px-3 py-2.5 flex items-center justify-between shadow-sm"
+      class="relative min-h-[68px] gap-3 max-sm:flex-wrap overflow-hidden rounded-2xl bg-teal-800 px-5 py-4 flex items-center justify-between shadow-sm"
     >
       <div class="flex items-center gap-2.5 z-10">
-        <div class="w-7 h-7 rounded-lg bg-orange-500 flex items-center justify-center shadow-sm">
+        <div class="w-10 h-10 shrink-0 rounded-full bg-white/10 flex items-center justify-center">
           <Compass class="w-4 h-4 text-white" />
         </div>
         <div>
-          <h2 class="text-white font-bold text-xs">Khám phá điểm đến mới</h2>
-          <p class="text-white/80 text-[10px] mt-0.5">Tìm cảm hứng cho chuyến đi tiếp theo của bạn</p>
+          <h2 class="text-white font-bold text-base">Khám phá điểm đến mới</h2>
+          <p class="text-white/90 text-sm mt-1">Xem lịch trình được chia sẻ trong cộng đồng.</p>
         </div>
       </div>
       <button
-        class="z-10 px-3 py-1.5 bg-white hover:bg-teal-50 text-teal-700 text-[10px] font-bold rounded-full transition-all duration-200 shadow-sm cursor-pointer"
-        @click="router.push('/trips')"
+        class="z-10 px-4 py-2 bg-white hover:bg-teal-50 text-teal-800 text-sm shrink-0 max-sm:w-full font-bold rounded-full transition-all duration-200 shadow-sm cursor-pointer"
+        @click="router.push({ name: 'Explore' })"
       >
         Khám phá ngay <span aria-hidden="true">→</span>
       </button>
-      <div class="absolute right-1/4 -top-5 w-16 h-16 bg-white/10 rounded-full"></div>
-      <div class="absolute right-[28%] top-2 text-white/30 -rotate-12">
-        <Send class="w-5 h-5" />
-      </div>
-      <div class="absolute -right-5 -bottom-8 w-20 h-20 bg-white/10 rounded-full"></div>
+
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════
          2. MAIN CONTENT GRID — 2 columns
          ═══════════════════════════════════════════════════════════ -->
-    <div class="grid grid-cols-5 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
       <!-- ─── LEFT COLUMN (3/5) ─────────────────────────────── -->
-      <div class="col-span-3 flex flex-col gap-4">
+      <div class="min-w-0 lg:col-span-3 flex flex-col gap-4">
         <!-- 2a. UNIFIED UPCOMING TRIP & CHECKLIST CARD -->
         <div class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
           <!-- Top: Upcoming Trip Banner (Khi có chuyến đi) -->
@@ -509,22 +587,22 @@ const scrollFeatured = (direction: 'left' | 'right') => {
             <img
               :src="upcomingTrip.coverImage"
               :alt="upcomingTrip.title"
-              class="w-full h-56 sm:h-60 object-cover transition-transform duration-500 group-hover:scale-105"
+              class="w-full h-60 object-cover transition-transform duration-500 group-hover:scale-[1.025]"
             />
             <!-- Dark gradient overlay covering bottom half -->
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/45 to-transparent"></div>
 
             <!-- UPCOMING TRIP badge -->
             <span
-              class="absolute top-4 left-4 px-3 py-1 bg-[#ff5b19] text-white text-[10px] font-extrabold rounded-full tracking-wider uppercase shadow-sm"
+              class="hidden sm:block absolute top-4 left-4 px-3 py-1 bg-[#ff5b19] text-white text-[10px] font-extrabold rounded-full tracking-wider uppercase shadow-sm"
             >
-              Upcoming Trip
+              Sắp khởi hành
             </span>
 
             <!-- Change banner image button -->
             <button
               type="button"
-              class="absolute top-4 right-28 bg-black/60 hover:bg-black/80 text-white/90 hover:text-white px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1.5 backdrop-blur-md border border-white/20 transition-all z-10 shadow-sm cursor-pointer"
+              class="absolute top-4 right-24 max-sm:left-4 max-sm:right-auto bg-black/60 hover:bg-black/80 text-white/90 hover:text-white px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1.5 backdrop-blur-md border border-white/20 transition-all z-10 shadow-sm cursor-pointer"
               :disabled="isUploadingBanner"
               title="Đổi ảnh bìa chuyến đi"
               @click.stop.prevent="triggerBannerInput"
@@ -556,7 +634,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
               </div>
 
               <!-- Members & Open Itinerary Button -->
-              <div class="flex items-center justify-between pt-1">
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div class="flex items-center gap-2">
                   <!-- Member avatars -->
                   <div class="flex -space-x-2">
@@ -584,15 +662,15 @@ const scrollFeatured = (direction: 'left' | 'right') => {
           <!-- Empty State khi người dùng chưa có chuyến đi nào -->
           <div
             v-else
-            class="relative overflow-hidden p-8 bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white flex flex-col items-center justify-center text-center min-h-[220px]"
+            class="relative overflow-hidden p-8 bg-slate-900 text-white flex flex-col items-center justify-center text-center min-h-[220px]"
           >
             <div class="w-12 h-12 rounded-2xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center mb-3">
               <Compass class="w-6 h-6 text-teal-400" />
             </div>
             <h3 class="font-extrabold text-white text-base sm:text-lg">Chưa có chuyến đi sắp tới</h3>
-            <p class="text-white/70 text-xs mt-1 max-w-sm mb-4">Lên kế hoạch cho hành trình đầu tiên của bạn ngay hôm nay cùng Wanderflow!</p>
+            <p class="text-slate-100 text-sm mt-1 max-w-sm mb-4">Chọn điểm đến và ngày khởi hành để bắt đầu.</p>
             <button
-              class="px-4 py-2 bg-[#ff5b19] hover:bg-[#ea4e0f] text-white text-xs font-bold rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              class="action-button rounded-full bg-orange-600 hover:bg-orange-700"
               @click.stop="openCreateTripModal"
             >
               <Plus class="w-4 h-4" />
@@ -601,7 +679,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
           </div>
 
           <!-- Bottom: Checklist & Action -->
-          <div class="p-6 flex flex-col">
+          <div class="p-4 sm:p-6 flex flex-col">
             <!-- Header -->
             <div class="flex items-center justify-between mb-3">
               <h3 class="font-extrabold text-slate-800 text-base">Chuẩn bị hành lý</h3>
@@ -643,14 +721,22 @@ const scrollFeatured = (direction: 'left' | 'right') => {
                   </div>
 
                   <!-- Text -->
-                  <span
-                    :class="[
-                      'text-xs font-medium transition-all duration-200',
-                      item.done ? 'text-slate-400 line-through' : 'text-slate-700',
-                    ]"
-                  >
-                    {{ item.text }}
-                  </span>
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      :class="[
+                        'text-xs font-medium transition-all duration-200',
+                        item.done ? 'text-slate-400 line-through' : 'text-slate-700',
+                      ]"
+                    >
+                      {{ item.text }}
+                    </span>
+                    <span
+                      v-if="item.category"
+                      class="px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-500 text-[9px] font-semibold whitespace-nowrap"
+                    >
+                      {{ item.category }}
+                    </span>
+                  </div>
                 </div>
 
                 <!-- Delete item on hover -->
@@ -669,16 +755,22 @@ const scrollFeatured = (direction: 'left' | 'right') => {
               v-else
               class="py-4 px-3 text-center text-xs text-slate-400 italic bg-slate-50/60 rounded-xl border border-dashed border-slate-200/80 my-1"
             >
-              Chưa có đồ dùng nào. Hãy nhập đồ dùng bên dưới để chuẩn bị nhé!
+              Thêm những món cần mang theo vào danh sách.
             </div>
 
             <!-- Add new item quick input -->
-            <div class="mt-3.5 pt-2 flex items-center gap-2">
+            <div class="mt-3.5 pt-2 flex flex-wrap items-center gap-2">
+              <select
+                v-model="newItemCategory"
+                class="text-[11px] font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-slate-600 focus:outline-none"
+              >
+                <option v-for="cat in CHECKLIST_CATEGORIES" :key="cat" :value="cat">{{ cat }}</option>
+              </select>
               <input
                 v-model="newItemText"
                 type="text"
                 placeholder="+ Thêm đồ dùng cần chuẩn bị..."
-                class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#0d9488] focus:bg-white transition-all text-slate-700 placeholder:text-slate-400"
+                class="flex-1 min-w-[140px] text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#0d9488] focus:bg-white transition-all text-slate-700 placeholder:text-slate-400"
                 @keyup.enter="addChecklistItem"
               />
               <button
@@ -691,8 +783,8 @@ const scrollFeatured = (direction: 'left' | 'right') => {
             </div>
 
             <!-- Create new trip button -->
-            <button
-              class="mt-6 w-full flex items-center justify-center gap-2 py-3 bg-[#ff5b19] hover:bg-[#ea4e0f] text-white text-sm font-bold rounded-2xl transition-all duration-200 shadow-md shadow-orange-500/20 active:scale-[0.99]"
+            <button v-if="upcomingTrip?.id"
+              class="action-button rounded-full bg-orange-600 hover:bg-orange-700 mt-6 w-full"
               @click="openCreateTripModal"
             >
               <Plus class="w-4 h-4 stroke-[2.5]" />
@@ -706,7 +798,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center gap-2">
               <Map class="w-4 h-4 text-brand-blue" />
-              <h3 class="font-bold text-slate-900 text-sm">Kế hoạch chuyến đi</h3>
+              <h3 class="font-bold text-slate-900 text-base">Kế hoạch chuyến đi</h3>
             </div>
             <button
               class="text-brand-blue text-xs font-semibold hover:underline cursor-pointer"
@@ -719,7 +811,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
             <div
               v-for="stat in stats"
               :key="stat.label"
-              class="bg-slate-50 rounded-xl p-4 flex flex-col items-center gap-2 hover:bg-slate-100 transition-colors duration-150"
+              class="bg-slate-50 rounded-xl p-4 max-sm:px-1 flex flex-col items-center gap-2 hover:bg-slate-100 transition-colors duration-150"
             >
               <div
                 class="w-9 h-9 rounded-full bg-white shadow-sm flex items-center justify-center"
@@ -727,14 +819,14 @@ const scrollFeatured = (direction: 'left' | 'right') => {
                 <component :is="stat.icon" class="w-4 h-4" :class="stat.color" />
               </div>
               <span class="text-xl font-extrabold text-slate-900">{{ stat.value }}</span>
-              <span class="text-[10px] text-slate-400 font-medium text-center leading-tight">{{ stat.label }}</span>
+              <span class="text-xs text-slate-500 font-medium text-center leading-tight">{{ stat.label }}</span>
             </div>
           </div>
         </div>
       </div>
 
       <!-- ─── RIGHT COLUMN (2/5) ────────────────────────────── -->
-      <div class="col-span-2 flex flex-col gap-4">
+      <div class="min-w-0 lg:col-span-2 flex flex-col gap-4">
         <!-- 2d. CLOCK & CALENDAR -->
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
           <!-- Clock -->
@@ -825,7 +917,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
               <div
                 v-for="day in weekDays"
                 :key="day"
-                class="text-center text-[10px] font-semibold text-slate-400 py-1"
+                class="text-center text-[11px] font-semibold text-slate-500 py-1"
               >
                 {{ day }}
               </div>
@@ -842,7 +934,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
                 :class="[
                   day && !isSelectedDay(day) ? 'cursor-pointer hover:bg-slate-100' : '',
                   isSelectedDay(day)
-                    ? 'bg-brand-blue text-white font-bold'
+                    ? 'bg-teal-700 text-white font-bold'
                     : isToday(day)
                       ? 'text-brand-blue font-bold ring-1 ring-brand-blue/40'
                       : 'text-slate-600',
@@ -852,7 +944,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
                 {{ day || '' }}
               </button>
             </div>
-            <p class="mt-3 text-[10px] text-slate-400">
+            <p class="mt-3 text-xs text-slate-500">
               Đã chọn: <span class="font-semibold text-slate-600">{{ selectedDateLabel }}</span>
             </p>
           </div>
@@ -861,7 +953,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
         <!-- 2e. ACTIVITY FEED — Hoạt động gần đây -->
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex-1 flex flex-col">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-slate-900 text-sm">Hoạt động gần đây</h3>
+            <h3 class="font-bold text-slate-900 text-base">Hoạt động gần đây</h3>
             <button
               v-if="activityStore.activities.length > 0"
               type="button"
@@ -889,7 +981,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
               </div>
               <div class="flex-1 min-w-0">
                 <p class="text-xs text-slate-700 leading-relaxed font-medium">{{ activity.text }}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">{{ activity.time }}</p>
+                <p class="text-xs text-slate-500 mt-0.5">{{ activity.time }}</p>
               </div>
             </div>
           </div>
@@ -899,7 +991,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
               <Clock class="w-5 h-5 stroke-[1.5]" />
             </div>
             <p class="text-xs font-semibold text-slate-600">Chưa có hoạt động nào</p>
-            <p class="text-[10px] text-slate-400 mt-0.5 max-w-[200px]">Các hoạt động tạo chuyến đi, thêm địa điểm hoặc chuẩn bị hành lý sẽ được lưu tại đây</p>
+            <p class="text-xs text-slate-500 mt-0.5 max-w-[200px]">Các hoạt động tạo chuyến đi, thêm địa điểm hoặc chuẩn bị hành lý sẽ được lưu tại đây</p>
           </div>
         </div>
       </div>
@@ -911,12 +1003,12 @@ const scrollFeatured = (direction: 'left' | 'right') => {
     <div class="rounded-2xl border border-slate-100 bg-white/95 shadow-sm p-4 sm:p-5">
       <div class="flex items-center justify-between mb-3">
         <div>
-          <span class="text-[10px] font-bold text-brand-orange tracking-widest uppercase">Gợi ý cho bạn</span>
-          <h3 class="font-bold text-slate-900 text-sm mt-0.5">Lịch trình nổi bật</h3>
+          <span class="section-label">Gợi ý cho bạn</span>
+          <h3 class="font-bold text-slate-900 text-base mt-0.5">Lịch trình nổi bật</h3>
         </div>
         <button
           class="text-brand-blue text-xs font-semibold hover:underline cursor-pointer"
-          @click="router.push('/trips')"
+          @click="router.push('/explore')"
         >
           Khám phá
         </button>
@@ -946,13 +1038,13 @@ const scrollFeatured = (direction: 'left' | 'right') => {
             :key="trip.id"
             class="flex-shrink-0 w-52 bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-all duration-200 cursor-pointer group"
             style="scroll-snap-align: start"
-            @click="router.push('/trips')"
+            @click="trip.isReal ? router.push(`/share/${trip.id}`) : router.push('/explore')"
           >
             <div class="relative h-28 overflow-hidden">
               <img
                 :src="trip.image"
                 :alt="trip.title"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                class="w-full h-full object-cover group-hover:scale-[1.025] transition-transform duration-300"
               />
               <span
                 class="absolute top-2 right-2 px-2 py-0.5 bg-white/90 backdrop-blur-sm text-[10px] font-bold text-brand-orange rounded-full"

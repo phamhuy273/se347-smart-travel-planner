@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import draggable from 'vuedraggable';
-import { Calendar, Plus, Search, X, Loader2, MapPin, Check, Sparkles } from 'lucide-vue-next';
+import { Plus, Search, X, Loader2, MapPin, Check, Sparkles, Route } from 'lucide-vue-next';
 import type { TripDay, SearchPlaceResult } from '@/types/planner.type';
 import PlaceCard from './PlaceCard.vue';
 import { usePlannerStore } from '@/stores/plannerStore';
+import { useToastStore } from '@/stores/toast.store';
 import { useDebounce } from '@/composables/useDebounce';
 import { goongService } from '@/services/goong.service';
 import { calculateDistance } from '@/utils/distance.util';
@@ -15,6 +16,8 @@ const props = defineProps<{
 }>();
 
 const plannerStore = usePlannerStore();
+const toastStore = useToastStore();
+const isOptimizing = ref(false);
 
 // Check if this day is currently selected on the map
 const isDayActive = computed(() => plannerStore.selectedDayNumber === props.day.dayNumber);
@@ -37,15 +40,38 @@ const totalDayDistance = computed(() => {
   const places = props.day.places;
   if (places.length < 2) return null;
   let km = 0;
+  let totalMinutes = 0;
   for (let i = 0; i < places.length - 1; i++) {
     const cur = places[i];
     const next = places[i + 1];
     if (cur.latitude && cur.longitude && next.latitude && next.longitude) {
-      km += calculateDistance(cur.latitude, cur.longitude, next.latitude, next.longitude).km;
+      const dist = calculateDistance(cur.latitude, cur.longitude, next.latitude, next.longitude);
+      km += dist.km;
+      totalMinutes += dist.isWalking
+        ? Math.max(2, Math.round((dist.km / 4.5) * 60))
+        : Math.max(3, Math.round((dist.km / 30) * 60));
     }
   }
-  return km >= 1 ? `${km.toFixed(1)} km` : `${Math.round(km * 1000)} m`;
+  const distLabel = km >= 1 ? `${km.toFixed(1)} km` : `${Math.round(km * 1000)} m`;
+  return km > 0 ? `${distLabel} · ~${totalMinutes} phút` : null;
 });
+
+const handleOptimizeDay = async () => {
+  if (isOptimizing.value || plannerStore.isReadOnly || props.day.places.length < 3) return;
+  isOptimizing.value = true;
+  try {
+    const res = await plannerStore.optimizeDayRoute(props.day.id);
+    if (res.changed) {
+      toastStore.success(
+        `Đã tối ưu lộ trình Ngày ${props.day.dayNumber}: giảm ${res.savedKm} km (${res.beforeKm} → ${res.afterKm} km)!`,
+      );
+    } else if (!plannerStore.lastError) {
+      toastStore.info(`Lộ trình Ngày ${props.day.dayNumber} hiện đã tối ưu sẵn (${res.beforeKm} km).`);
+    }
+  } finally {
+    isOptimizing.value = false;
+  }
+};
 
 // Inline Search State inside Day Column
 const isSearchingOpen = ref(false);
@@ -161,69 +187,49 @@ const onDragChange = (evt: any) => {
 const formatDate = (dateStr: string) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).replace('-', '/');
 };
 </script>
 
 <template>
   <div
-    class="w-80 flex-shrink-0 bg-slate-100/70 rounded-3xl p-3.5 flex flex-col border shadow-xs max-h-full overflow-hidden transition-all duration-200"
+    class="w-80 max-sm:max-w-full flex-shrink-0 bg-slate-100/70 rounded-3xl p-3.5 flex flex-col border shadow-xs max-h-full overflow-hidden transition-all duration-200"
     :class="isDayActive ? 'ring-2 ring-brand-blue/80 border-brand-blue/30 bg-blue-50/15 shadow-md' : 'border-slate-200/80 hover:border-slate-300'"
   >
-    <!-- Header: Day Number & Date & Actions -->
-    <div
-      class="flex items-center justify-between pb-3 px-1 border-b border-slate-200/60 mb-3 flex-shrink-0 cursor-pointer select-none group"
-      :title="isDayActive ? 'Đang hiển thị trên bản đồ' : 'Bấm để xem địa điểm Ngày ' + day.dayNumber + ' trên bản đồ'"
-      @click="plannerStore.selectDay(day.dayNumber)"
-    >
-      <div class="flex items-center gap-2">
-        <div
-          class="w-8 h-8 rounded-2xl text-white font-black text-xs flex items-center justify-center shadow-sm transition-transform group-hover:scale-105"
-          :style="{ backgroundColor: dayColor }"
-        >
-          N{{ day.dayNumber }}
-        </div>
-        <div>
-          <div class="flex items-center gap-1.5">
-            <h3 class="text-xs font-bold text-slate-900 group-hover:text-brand-blue transition-colors">
-              Ngày {{ day.dayNumber }}
-            </h3>
-            <span
-              v-if="isDayActive"
-              class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-blue-100 text-brand-blue"
-            >
-              Đang xem
-            </span>
-          </div>
-          <div class="flex items-center gap-2 text-[10px] text-slate-400 font-medium">
-            <span class="flex items-center gap-1">
-              <Calendar class="w-3 h-3 text-slate-400" />
-              {{ formatDate(day.date) }}
-            </span>
-            <span v-if="totalDayDistance" class="font-bold text-slate-600 bg-slate-200/60 px-1.5 py-0.2 rounded-md">
-              🚗 {{ totalDayDistance }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-1.5" @click.stop>
-        <span
-          class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border shadow-xs"
-          :style="{ color: dayColor, backgroundColor: `${dayColor}15`, borderColor: `${dayColor}40` }"
-        >
-          {{ day.places.length }} điểm
+    <div class="day-heading">
+      <button type="button" class="day-summary" :aria-pressed="isDayActive"
+        :title="isDayActive ? 'Đang hiển thị trên bản đồ' : 'Xem ngày ' + day.dayNumber + ' trên bản đồ'"
+        @click="plannerStore.selectDay(day.dayNumber)">
+        <span class="day-title text-slate-900">
+          <span class="day-dot" :style="{backgroundColor:dayColor}" aria-hidden="true"></span>
+          Ngày {{ day.dayNumber }}
+          <span v-if="day.date" class="day-date text-slate-500">{{ formatDate(day.date) }}</span>
+          <span v-if="isDayActive" class="day-active">Đang xem</span>
         </span>
-
-        <!-- Quick inline search trigger button in header -->
-        <button
-          type="button"
-          class="w-6 h-6 rounded-full bg-white hover:bg-brand-blue hover:text-white text-slate-600 border border-slate-200 shadow-2xs flex items-center justify-center transition cursor-pointer"
-          :title="isSearchingOpen ? 'Đóng tìm kiếm' : 'Tìm & thêm địa điểm vào Ngày ' + day.dayNumber"
-          @click="isSearchingOpen ? closeInlineSearch() : openInlineSearch()"
-        >
-          <X v-if="isSearchingOpen" class="w-3 h-3" />
-          <Search v-else class="w-3 h-3" />
+        <span class="day-stats text-slate-600">
+          <span>{{ day.places.length }} điểm</span>
+          <span v-if="totalDayDistance" class="day-estimate">
+            <Route class="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
+            {{ totalDayDistance }}
+          </span>
+        </span>
+      </button>
+      <div v-if="!plannerStore.isReadOnly" class="day-actions">
+        <button v-if="day.places.length >= 3" type="button" :disabled="isOptimizing"
+          class="day-action bg-white text-teal-700 hover:bg-teal-50"
+          :title="'Tối ưu lộ trình ngày ' + day.dayNumber"
+          :aria-label="'Tối ưu lộ trình ngày ' + day.dayNumber" @click="handleOptimizeDay">
+          <Loader2 v-if="isOptimizing" class="w-4 h-4 animate-spin" />
+          <Route v-else class="w-4 h-4" />
+        </button>
+        <button type="button" class="day-action bg-white text-slate-600 hover:bg-sky-50"
+          :aria-expanded="isSearchingOpen"
+          :title="isSearchingOpen ? 'Đóng tìm kiếm' : 'Thêm địa điểm vào ngày ' + day.dayNumber"
+          :aria-label="isSearchingOpen ? 'Đóng tìm kiếm' : 'Thêm địa điểm vào ngày ' + day.dayNumber"
+          @click="isSearchingOpen ? closeInlineSearch() : openInlineSearch()">
+          <X v-if="isSearchingOpen" class="w-4 h-4" />
+          <Search v-else class="w-4 h-4" />
         </button>
       </div>
     </div>
@@ -235,6 +241,7 @@ const formatDate = (dateStr: string) => {
         :list="day.places"
         group="places"
         item-key="id"
+        :disabled="plannerStore.isReadOnly"
         class="space-y-2"
         ghost-class="drop-ghost"
         chosen-class="sortable-chosen"
@@ -274,12 +281,15 @@ const formatDate = (dateStr: string) => {
       <!-- Empty state when no places yet -->
       <div
         v-if="day.places.length === 0 && !isSearchingOpen"
-        class="h-28 border-2 border-dashed border-slate-300/80 rounded-2xl flex flex-col items-center justify-center text-slate-400 p-4 text-center group hover:border-brand-blue hover:text-brand-blue transition cursor-pointer bg-white/40"
-        @click="openInlineSearch"
+        class="h-28 border-2 border-dashed border-slate-300/80 rounded-2xl flex flex-col items-center justify-center text-slate-400 p-4 text-center group transition bg-white/40"
+        :class="plannerStore.isReadOnly ? '' : 'hover:border-brand-blue hover:text-brand-blue cursor-pointer'"
+        @click="!plannerStore.isReadOnly && openInlineSearch()"
       >
-        <Search class="w-5 h-5 mb-1 group-hover:scale-110 text-brand-blue transition" />
-        <span class="text-[11px] font-bold text-slate-700 group-hover:text-brand-blue">Tìm & thêm địa điểm vào Ngày {{ day.dayNumber }}</span>
-        <span class="text-[9px] text-slate-400 mt-0.5">hoặc kéo từ kho lưu tạm bên trái</span>
+        <Search v-if="!plannerStore.isReadOnly" class="w-5 h-5 mb-1 group-hover:scale-110 text-brand-blue transition" />
+        <span class="text-[11px] font-bold text-slate-700" :class="plannerStore.isReadOnly ? '' : 'group-hover:text-brand-blue'">
+          {{ plannerStore.isReadOnly ? `Ngày ${day.dayNumber} chưa có địa điểm` : `Tìm & thêm địa điểm vào Ngày ${day.dayNumber}` }}
+        </span>
+        <span v-if="!plannerStore.isReadOnly" class="text-[9px] text-slate-400 mt-0.5">hoặc kéo từ kho lưu tạm bên trái</span>
       </div>
 
       <!-- Inline Search Panel inside Day Column -->
@@ -382,7 +392,7 @@ const formatDate = (dateStr: string) => {
 
       <!-- Add Place Button at Bottom of Column when Search is Closed -->
       <button
-        v-if="!isSearchingOpen && day.places.length > 0"
+        v-if="!plannerStore.isReadOnly && !isSearchingOpen && day.places.length > 0"
         type="button"
         class="w-full mt-1 py-2 px-3 rounded-2xl border border-dashed border-slate-300/80 hover:border-brand-blue bg-white/70 hover:bg-white text-slate-500 hover:text-brand-blue text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer group"
         @click="openInlineSearch"
@@ -393,3 +403,25 @@ const formatDate = (dateStr: string) => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.day-heading {
+  display:flex; align-items:center; gap:6px; margin-bottom:12px;
+  padding:0 2px 12px; border-bottom:1px solid rgb(148 163 184 / 25%); flex:none;
+}
+.day-summary { flex:1; min-width:0; text-align:left; cursor:pointer; border-radius:8px; }
+.day-title,.day-stats,.day-actions,.day-estimate { display:flex; align-items:center; }
+.day-title,.day-stats { flex-wrap:wrap; gap:4px 8px; }
+.day-title { font-size:14px; line-height:21px; font-weight:800; white-space:nowrap; }
+.day-dot { width:9px; height:9px; border-radius:50%; flex:none; }
+.day-date { font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
+.day-active { font-size:10px; line-height:18px; padding:0 7px; border-radius:12px; background:#e0f2fe; color:#0369a1; font-weight:700; }
+.day-stats { margin-top:4px; font-size:11px; line-height:17px; font-weight:500; }
+.day-stats > span { white-space:nowrap; }
+.day-estimate { gap:4px; }
+.day-actions { gap:6px; flex:none; }
+.day-action { width:34px; height:34px; display:grid; place-items:center; border:1px solid rgb(148 163 184 / 35%); border-radius:12px; cursor:pointer; }
+.day-action:disabled { opacity:.6; cursor:wait; }
+.day-heading button:focus-visible { outline:2px solid #0284c7; outline-offset:2px; }
+@media(pointer:coarse){.day-action{width:40px;height:40px}}
+</style>

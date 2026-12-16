@@ -40,6 +40,8 @@ export const updateTrip = (id: string, data: any) => apiClient.patch(`/trips/${i
 
 export const deleteTrip = (id: string) => apiClient.delete(`/trips/${id}`);
 
+export const addTripDay = (tripId: string) => apiClient.post(`/trips/${tripId}/days`);
+
 export const getUpcomingTrip = () => apiClient.get('/trips/upcoming');
 
 export const getTripStatistics = () => apiClient.get('/trips/statistics');

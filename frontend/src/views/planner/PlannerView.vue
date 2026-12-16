@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import AiPlanner from '@/components/trips/AiPlanner.vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePlannerStore } from '@/stores/plannerStore';
+import { useToastStore } from '@/stores/toast.store';
 import { getTripById, deleteTrip } from '@/services/trip.service';
 import { placeService } from '@/services/place.service';
+import { exploreService } from '@/services/explore.service';
 import PlaceSearchPanel from '@/components/planner/PlaceSearchPanel.vue';
 import DayColumn from '@/components/planner/DayColumn.vue';
 import PlannerMap from '@/components/map/PlannerMap.vue';
 import PlaceDetailDrawer from '@/components/planner/PlaceDetailDrawer.vue';
+import InviteShareModal from '@/components/planner/InviteShareModal.vue';
+import ChecklistDrawer from '@/components/planner/ChecklistDrawer.vue';
+import { collabService } from '@/services/collab.service';
+import { checklistService } from '@/services/checklist.service';
+import { exportTripToPdf } from '@/utils/exportTripPdf';
 import {
   CalendarDays,
   MapPin,
@@ -20,15 +28,32 @@ import {
   ChevronLeft,
   ArrowLeft,
   Trash2,
+  Luggage,
+  AlertCircle,
+  X,
+  Eye,
+  Copy,
+  Package,
+  Radio,
 } from 'lucide-vue-next';
+
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1';
 
 const route = useRoute();
 const router = useRouter();
+const aiDialog=ref<HTMLDialogElement>()
+const showAi=ref(false)
 const plannerStore = usePlannerStore();
+const toastStore = useToastStore();
 const workspaceRef = ref<HTMLElement | null>(null);
 
 const tripDestination = ref('');
 const tripDateRange = ref('');
+const liveConnected = ref(false);
+const isCloningTrip = ref(false);
+
+let tripEventSource: EventSource | null = null;
+let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 const formatDate = (d?: string) => {
   if (!d) return '';
@@ -39,8 +64,72 @@ const formatDate = (d?: string) => {
   }
 };
 
-onMounted(async () => {
-  const id = route.params.id as string;
+const disconnectTripStream = () => {
+  if (syncDebounceTimer) {
+    clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = null;
+  }
+  if (tripEventSource) {
+    tripEventSource.close();
+    tripEventSource = null;
+  }
+  liveConnected.value = false;
+};
+
+const syncTripFromServer = async (id: string) => {
+  try {
+    const fresh = plannerStore.myRole === 'VIEWER'
+      ? await exploreService.getPublicTrip(id).catch(() => placeService.getTripItinerary(id))
+      : await placeService.getTripItinerary(id);
+    if (fresh?.days) {
+      const tripMeta = fresh.trip || fresh;
+      plannerStore.initTrip(
+        { ...tripMeta, id, my_role: plannerStore.myRole },
+        { days: fresh.days, unassigned_places: fresh.unassigned_places || [] },
+      );
+      toastStore.info('Lịch trình vừa được đồng bộ từ cộng tác viên.');
+    }
+  } catch {
+    // Ignore transient sync failures
+  }
+};
+
+const connectTripStream = (id: string) => {
+  disconnectTripStream();
+  const token = localStorage.getItem('access_token');
+  if (!id || id === 'demo-trip-1' || !token || typeof EventSource === 'undefined') return;
+
+  tripEventSource = new EventSource(
+    `${baseURL}/trips/${id}/stream?token=${encodeURIComponent(token)}`,
+  );
+
+  tripEventSource.onopen = () => {
+    liveConnected.value = true;
+  };
+
+  tripEventSource.onmessage = (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+      if (payload?.type !== 'trip_update') return;
+      // Ignore echo shortly after local mutation
+      if (Date.now() - plannerStore.lastLocalMutationAt < 1500) return;
+
+      if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(() => {
+        syncTripFromServer(id);
+      }, 350);
+    } catch {
+      // Ignore heartbeat ping
+    }
+  };
+
+  tripEventSource.onerror = () => {
+    liveConnected.value = false;
+  };
+};
+
+const loadTripData = async (id: string) => {
+  disconnectTripStream();
   if (!id || id === 'demo-trip-1') {
     plannerStore.loadDemoData();
     tripDestination.value = plannerStore.tripDestination;
@@ -57,30 +146,72 @@ onMounted(async () => {
     const tripData = tripRes.status === 'fulfilled' ? ((tripRes.value as any)?.data || tripRes.value) : null;
     const itineraryData = itineraryRes.status === 'fulfilled' ? ((itineraryRes.value as any)?.data || itineraryRes.value) : null;
 
-    if (tripData) {
-      plannerStore.initTrip(tripData, itineraryData);
+    if (itineraryData) {
+      const meta = tripData || itineraryData.trip || {};
+      plannerStore.initTrip(meta, itineraryData);
+      tripDestination.value = meta.destination || '';
+      if (meta.start_date && meta.end_date) {
+        tripDateRange.value = `${formatDate(meta.start_date)} - ${formatDate(meta.end_date)}`;
+      }
+      connectTripStream(id);
+      return;
+    }
+
+    // Fallback for bookmarked/public trips where user is not a TripMember (itinerary returns 403)
+    const publicTrip = await exploreService.getPublicTrip(id);
+    if (publicTrip) {
+      plannerStore.initTrip(
+        { ...publicTrip, my_role: 'VIEWER' },
+        { days: publicTrip.days || [], unassigned_places: publicTrip.unassigned_places || [] },
+      );
+      tripDestination.value = publicTrip.destination || '';
+      if (publicTrip.start_date && publicTrip.end_date) {
+        tripDateRange.value = `${formatDate(publicTrip.start_date)} - ${formatDate(publicTrip.end_date)}`;
+      }
+      connectTripStream(id);
+    } else if (tripData) {
+      plannerStore.initTrip(tripData, null);
       tripDestination.value = tripData.destination || '';
       if (tripData.start_date && tripData.end_date) {
         tripDateRange.value = `${formatDate(tripData.start_date)} - ${formatDate(tripData.end_date)}`;
-      }
-    } else if (itineraryData?.trip) {
-      plannerStore.initTrip(itineraryData.trip, itineraryData);
-      tripDestination.value = itineraryData.trip.destination || '';
-      if (itineraryData.trip.start_date && itineraryData.trip.end_date) {
-        tripDateRange.value = `${formatDate(itineraryData.trip.start_date)} - ${formatDate(itineraryData.trip.end_date)}`;
       }
     }
   } catch (err) {
     console.error('Lỗi khi tải dữ liệu chuyến đi:', err);
   }
+};
+
+onMounted(() => {
+  loadTripData(route.params.id as string);
+});
+
+watch(
+  () => route.params.id,
+  (newId) => {
+    if (typeof newId === 'string') {
+      loadTripData(newId);
+    }
+  },
+);
+
+onUnmounted(() => {
+  disconnectTripStream();
 });
 
 // Panel Collapsible States
-const isSearchPanelOpen = ref(true);
-const isMapPanelOpen = ref(true);
+// Small screens can fit one workspace panel at a time.
+const narrowScreen = window.matchMedia('(max-width: 1023px)');
+const isSearchPanelOpen = ref(!narrowScreen.matches);
+const isMapPanelOpen = ref(!narrowScreen.matches);
+const resizePanels = () => {
+  isSearchPanelOpen.value = !narrowScreen.matches;
+  isMapPanelOpen.value = !narrowScreen.matches;
+};
+onMounted(() => narrowScreen.addEventListener('change', resizePanels));
+onUnmounted(() => narrowScreen.removeEventListener('change', resizePanels));
 
 // Dynamic Width Percentage for Right Map Panel
-const mapPanelWidthPercent = ref(45); // in %
+const mapPanelWidthPercent = ref(40); // in %
 const isDraggingRight = ref(false);
 
 // Dynamic Width for Left Search Panel
@@ -88,29 +219,82 @@ const searchPanelWidthPx = ref(320); // in px
 const isDraggingLeft = ref(false);
 
 const toggleSearchPanel = () => {
+  if (narrowScreen.matches) isMapPanelOpen.value = false;
   isSearchPanelOpen.value = !isSearchPanelOpen.value;
 };
 
 const toggleMapPanel = () => {
+  if (narrowScreen.matches) isSearchPanelOpen.value = false;
   isMapPanelOpen.value = !isMapPanelOpen.value;
 };
 
-const handleAddDay = () => {
-  const nextDayNum = plannerStore.days.length + 1;
-  const newDayId = `day-${nextDayNum}-${Date.now()}`;
-  plannerStore.days.push({
-    id: newDayId,
-    tripId: plannerStore.tripId,
-    dayNumber: nextDayNum,
-    date: new Date().toISOString().slice(0, 10),
-    places: [],
-  });
+const showInviteModal = ref(false);
+const showChecklistDrawer = ref(false);
+const isExportingPdf = ref(false);
+
+const handleAddDay = async () => {
+  await plannerStore.addDay();
+};
+
+const handleExportPdf = async () => {
+  if (isExportingPdf.value) return;
+  isExportingPdf.value = true;
+  try {
+    let memberNames: string[] = [];
+    let checklists: Array<{ item_name: string; category?: string | null; is_checked: boolean }> = [];
+
+    if (plannerStore.tripId && plannerStore.tripId !== 'demo-trip-1') {
+      const [mRes, cRes] = await Promise.allSettled([
+        collabService.getMembers(plannerStore.tripId),
+        checklistService.getChecklists(plannerStore.tripId),
+      ]);
+      if (mRes.status === 'fulfilled' && mRes.value) {
+        if (mRes.value.owner?.full_name) memberNames.push(`${mRes.value.owner.full_name} (Owner)`);
+        for (const m of mRes.value.members || []) {
+          if (m.user?.full_name) memberNames.push(`${m.user.full_name} (${m.role})`);
+        }
+      }
+      if (cRes.status === 'fulfilled' && Array.isArray(cRes.value)) {
+        checklists = cRes.value;
+      }
+    }
+
+    exportTripToPdf({
+      title: plannerStore.tripTitle || 'Lịch trình chuyến đi',
+      destination: plannerStore.tripDestination || tripDestination.value || 'Việt Nam',
+      description: plannerStore.tripDescription,
+      startDate: plannerStore.tripStartDate,
+      endDate: plannerStore.tripEndDate,
+      coverImage: plannerStore.tripCoverImage,
+      members: memberNames,
+      days: plannerStore.days,
+      checklists,
+    });
+  } finally {
+    isExportingPdf.value = false;
+  }
+};
+
+const handleCloneReadOnlyTrip = async () => {
+  if (!plannerStore.tripId || plannerStore.tripId === 'demo-trip-1' || isCloningTrip.value) return;
+  isCloningTrip.value = true;
+  try {
+    const cloned = await exploreService.cloneTrip(plannerStore.tripId);
+    toastStore.success('Đã nhân bản lịch trình về Chuyến đi của tôi!');
+    if (cloned?.id) {
+      router.push(`/planner/${cloned.id}`);
+    }
+  } catch (err: any) {
+    toastStore.error(err?.message || 'Không thể nhân bản lịch trình này.');
+  } finally {
+    isCloningTrip.value = false;
+  }
 };
 
 const handleDeleteTrip = async () => {
   const id = plannerStore.tripId;
   if (!id || id === 'demo-trip-1') {
-    alert('Không thể xóa chuyến đi mẫu.');
+    toastStore.warning('Không thể xóa chuyến đi mẫu.');
     return;
   }
   const isConfirmed = window.confirm(`Bạn có chắc chắn muốn xóa chuyến đi "${plannerStore.tripTitle}" không? Hành động này không thể hoàn tác.`);
@@ -118,9 +302,10 @@ const handleDeleteTrip = async () => {
 
   try {
     await deleteTrip(id);
+    toastStore.success(`Đã xóa chuyến đi "${plannerStore.tripTitle}".`);
     router.push('/trips');
   } catch (err: any) {
-    alert(err?.message || 'Không thể xóa chuyến đi.');
+    toastStore.error(err?.message || 'Không thể xóa chuyến đi.');
   }
 };
 
@@ -172,15 +357,24 @@ const stopDragRight = () => {
 </script>
 
 <template>
+  <Teleport to="body">
+    <dialog ref="aiDialog" class="m-auto w-[min(94vw,700px)] max-h-[90dvh] rounded-3xl bg-[#fffef6] backdrop:bg-slate-900/40" @close="showAi=false">
+      <div class="flex items-center justify-between px-6 pt-5 font-bold text-teal-900">
+        <h2>Trợ lý AI</h2>
+        <button type="button" aria-label="Đóng" class="cursor-pointer text-xl" @click="aiDialog?.close()">×</button>
+      </div>
+      <AiPlanner v-if="showAi" :key="plannerStore.tripId" :source-trip-id="plannerStore.tripId" :destination="plannerStore.tripDestination" :start="plannerStore.tripStartDate" :days="plannerStore.days.length" @close="aiDialog?.close()" />
+    </dialog>
+  </Teleport>
   <div class="flex-1 flex flex-col h-full w-full overflow-hidden bg-slate-50/50">
     <!-- Top Bar: Trip Info & Action Controls -->
-    <div class="h-14 bg-white border-b border-slate-200/80 px-5 flex items-center justify-between shadow-2xs z-20 flex-shrink-0">
-      <!-- Left: Trip Title, Date Badges & Toggle Buttons -->
-      <div class="flex items-center gap-3">
+    <div class="planner-tools min-h-14 py-2 max-lg:flex-col max-lg:!items-stretch bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 flex items-center justify-between gap-3 shadow-2xs z-20 flex-shrink-0">
+      <!-- Left: Navigation, Pool Toggle & Compact 2-Line Trip Metadata -->
+      <div class="flex items-center gap-2.5 min-w-0">
         <!-- Back button to trips list -->
         <button
           type="button"
-          class="p-1.5 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition shadow-2xs"
+          class="h-8 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition shadow-2xs flex-shrink-0 cursor-pointer"
           title="Quay lại danh sách chuyến đi"
           @click="router.push('/trips')"
         >
@@ -188,86 +382,158 @@ const stopDragRight = () => {
           <span class="hidden sm:inline">Chuyến đi</span>
         </button>
 
-        <!-- Toggle Search Panel Button -->
+        <!-- Toggle Search & Unassigned Pool Button -->
         <button
+          v-if="!plannerStore.isReadOnly"
           :class="[
-            'p-1.5 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition shadow-2xs',
+            'h-8 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition shadow-2xs flex-shrink-0 cursor-pointer',
             isSearchPanelOpen
-              ? 'bg-blue-50 text-brand-blue border-blue-200 ring-2 ring-brand-blue/20'
+              ? 'bg-blue-50 text-brand-blue border-blue-200 ring-2 ring-brand-blue/15'
               : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200',
           ]"
-          :title="isSearchPanelOpen ? 'Ẩn tìm kiếm & kho tạm' : 'Hiện tìm kiếm & kho tạm'"
+          :title="isSearchPanelOpen ? 'Ẩn tìm kiếm & kho lưu tạm' : 'Mở tìm kiếm & kho lưu tạm'"
+          :aria-pressed="isSearchPanelOpen"
           @click="toggleSearchPanel"
         >
-          <Search class="w-3.5 h-3.5" />
-          <span class="hidden md:inline">{{ isSearchPanelOpen ? 'Ẩn Tìm Kiếm' : 'Hiện Tìm Kiếm' }}</span>
+          <Package class="w-3.5 h-3.5 text-emerald-600" />
+          <span class="hidden md:inline">Kho tạm ({{ plannerStore.unassignedPlaces.length }})</span>
+          <Search class="w-3 h-3 opacity-70" />
         </button>
 
-        <h1 class="text-sm font-black text-slate-900 truncate max-w-xs sm:max-w-md">
-          {{ plannerStore.tripTitle }}
-        </h1>
-
-        <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px] border border-slate-200">
-          <CalendarDays class="w-3.5 h-3.5 text-brand-blue" />
-          <span>{{ tripDateRange || '10/10 - 13/10/2026' }} ({{ plannerStore.days.length }} ngày)</span>
-        </div>
-
-        <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px] border border-emerald-200">
-          <MapPin class="w-3.5 h-3.5 text-emerald-600" />
-          <span>{{ tripDestination || 'Đà Nẵng & Hội An' }}</span>
+        <div class="min-w-0 pl-1">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight text-slate-900 truncate max-w-full lg:max-w-xs">
+              {{ plannerStore.tripTitle || 'Lịch trình chuyến đi' }}
+            </h1>
+            <span
+              v-if="liveConnected"
+              class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold flex-shrink-0"
+              title="Đang đồng bộ trực tiếp với cộng tác viên"
+            >
+              <Radio class="w-2.5 h-2.5 animate-pulse" />
+              <span>Trực tiếp</span>
+            </span>
+            <span
+              v-if="plannerStore.isReadOnly"
+              class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold inline-flex items-center gap-1 flex-shrink-0"
+              title="Bạn đang xem ở chế độ chỉ đọc (Viewer)"
+            >
+              <Eye class="w-3 h-3" />
+              <span>Chỉ xem</span>
+            </span>
+          </div>
+          <div class="hidden sm:flex items-center gap-2 text-xs text-slate-600 font-medium truncate">
+            <span class="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+              <MapPin class="w-3 h-3" />
+              {{ tripDestination || 'Việt Nam' }}
+            </span>
+            <span class="text-slate-300">•</span>
+            <span class="inline-flex items-center gap-1">
+              <CalendarDays class="w-3 h-3 text-brand-blue" />
+              {{ tripDateRange || 'Chưa chọn ngày' }} ({{ plannerStore.days.length }} ngày)
+            </span>
+          </div>
         </div>
       </div>
 
       <!-- Right: Map Toggle & Action Buttons -->
-      <div class="flex items-center gap-2">
-        <!-- Toggle Map Panel Button -->
+      <div class="flex items-center gap-1.5 flex-shrink-0 max-lg:justify-between max-lg:flex-wrap">
         <button
           :class="[
-            'p-1.5 px-2.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition shadow-2xs',
+            'h-8 px-3 rounded-full border text-xs font-bold flex items-center gap-1.5 transition shadow-2xs cursor-pointer',
             isMapPanelOpen
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-2 ring-emerald-500/20'
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-2 ring-emerald-500/15'
               : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200',
           ]"
-          :title="isMapPanelOpen ? 'Ẩn bản đồ Mapbox' : 'Hiện bản đồ Mapbox'"
+          :title="isMapPanelOpen ? 'Ẩn bản đồ' : 'Hiện bản đồ'"
+          :aria-pressed="isMapPanelOpen"
           @click="toggleMapPanel"
         >
           <MapIcon class="w-3.5 h-3.5 text-emerald-600" />
-          <span class="hidden sm:inline">{{ isMapPanelOpen ? 'Ẩn Bản Đồ' : 'Hiện Bản Đồ' }}</span>
+          <span class="hidden lg:inline">{{ isMapPanelOpen ? 'Ẩn bản đồ' : 'Hiện bản đồ' }}</span>
         </button>
 
         <button
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
-          title="Mời bạn bè cùng chỉnh sửa"
+          type="button"
+          class="h-8 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+          title="Checklist hành lý chuẩn bị"
+          @click="showChecklistDrawer = true"
+        >
+          <Luggage class="w-3.5 h-3.5 text-teal-600" />
+          <span class="hidden md:inline">Hành lý</span>
+        </button>
+
+        <button v-if="plannerStore.isOwner && plannerStore.tripId && plannerStore.tripId !== 'demo-trip-1'"
+          class="h-8 px-3 rounded-full bg-teal-50 text-teal-800 font-bold text-xs cursor-pointer whitespace-nowrap"
+          @click="showAi=true;aiDialog?.showModal()">Trợ lý AI</button>
+        <button
+          v-if="plannerStore.isOwner"
+          type="button"
+          class="h-8 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+          title="Mời bạn bè & Phân quyền nhóm"
+          @click="showInviteModal = true"
         >
           <UserPlus class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">Mời nhóm</span>
+          <span class="hidden md:inline">Mời nhóm</span>
         </button>
 
         <button
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+          type="button"
+          :disabled="isExportingPdf"
+          class="h-8 flex items-center gap-1.5 px-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer disabled:opacity-60"
           title="Xuất cẩm nang PDF A4"
+          @click="handleExportPdf"
         >
           <FileText class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">Xuất PDF</span>
+          <span class="hidden xl:inline">Xuất PDF</span>
         </button>
 
         <button
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs transition border border-red-200"
-          title="Xóa chuyến đi này"
-          @click="handleDeleteTrip"
+          v-if="plannerStore.isReadOnly && plannerStore.tripId && plannerStore.tripId !== 'demo-trip-1'"
+          type="button"
+          :disabled="isCloningTrip"
+          class="h-8 flex items-center gap-1.5 px-3.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm transition cursor-pointer disabled:opacity-60"
+          @click="handleCloneReadOnlyTrip"
         >
-          <Trash2 class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">Xóa chuyến đi</span>
+          <Copy class="w-3.5 h-3.5" />
+          <span>{{ isCloningTrip ? 'Đang sao chép...' : 'Dùng lịch trình này' }}</span>
         </button>
 
         <button
-          class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-blue hover:bg-blue-600 text-white font-bold text-xs shadow-sm transition"
+          v-if="!plannerStore.isReadOnly"
+          type="button"
+          class="h-8 flex items-center gap-1.5 px-3.5 rounded-full bg-brand-blue hover:bg-blue-600 text-white font-bold text-xs shadow-sm transition cursor-pointer"
           @click="handleAddDay"
         >
           <Plus class="w-3.5 h-3.5" />
-          <span>Thêm Ngày</span>
+          <span>Thêm ngày</span>
+        </button>
+
+        <button
+          v-if="plannerStore.isOwner"
+          type="button"
+          class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition border border-rose-200/80 cursor-pointer"
+          title="Xóa chuyến đi này"
+          aria-label="Xóa chuyến đi này"
+          @click="handleDeleteTrip"
+        >
+          <Trash2 class="w-3.5 h-3.5" />
         </button>
       </div>
+    </div>
+
+    <!-- Error Banner for Optimistic UI rollback -->
+    <div
+      v-if="plannerStore.lastError"
+      class="bg-rose-50 border-b border-rose-200 px-5 py-2 flex items-center justify-between text-xs text-rose-700 font-semibold z-20"
+    >
+      <div class="flex items-center gap-2">
+        <AlertCircle class="w-4 h-4 flex-shrink-0 text-rose-600" />
+        <span>{{ plannerStore.lastError }}</span>
+      </div>
+      <button type="button" class="p-1 hover:bg-rose-100 rounded-lg cursor-pointer" @click="plannerStore.clearError">
+        <X class="w-3.5 h-3.5" />
+      </button>
     </div>
 
     <!-- Main Workspace Layout -->
@@ -280,8 +546,8 @@ const stopDragRight = () => {
     >
       <!-- 1. Left Resizable Column: Search & Unassigned Pool -->
       <div
-        v-if="isSearchPanelOpen"
-        class="h-full flex-shrink-0 relative overflow-hidden border-r border-slate-200/80"
+        v-if="isSearchPanelOpen && !plannerStore.isReadOnly"
+        class="max-lg:!w-full h-full flex-shrink-0 relative overflow-hidden border-r border-slate-200/80"
         :style="{ width: `${searchPanelWidthPx}px` }"
       >
         <PlaceSearchPanel />
@@ -289,8 +555,8 @@ const stopDragRight = () => {
 
       <!-- Left Resizable Handle Bar -->
       <div
-        v-if="isSearchPanelOpen"
-        class="w-1.5 h-full cursor-col-resize bg-slate-200/60 hover:bg-brand-blue active:bg-blue-600 transition-colors flex items-center justify-center group z-30 flex-shrink-0"
+        v-if="isSearchPanelOpen && !plannerStore.isReadOnly"
+        class="max-lg:hidden w-1.5 h-full cursor-col-resize bg-slate-200/60 hover:bg-brand-blue active:bg-blue-600 transition-colors flex items-center justify-center group z-30 flex-shrink-0"
         title="Kéo sang trái / phải để điều chỉnh độ rộng bảng tìm kiếm"
         @mousedown="startDragLeft"
       >
@@ -299,8 +565,8 @@ const stopDragRight = () => {
 
       <!-- Floating Expand Button for Left Panel when closed -->
       <button
-        v-if="!isSearchPanelOpen"
-        class="absolute left-2 top-4 z-30 w-8 h-8 rounded-full bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-brand-blue transition"
+        v-if="!isSearchPanelOpen && !plannerStore.isReadOnly"
+        class="max-lg:hidden absolute left-2 top-4 z-30 w-8 h-8 rounded-full bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-brand-blue transition"
         title="Mở bảng tìm kiếm"
         @click="toggleSearchPanel"
       >
@@ -308,7 +574,8 @@ const stopDragRight = () => {
       </button>
 
       <!-- 2. Center Column: Horizontal Scrollable Days Canvas -->
-      <div class="flex-1 min-w-0 bg-slate-100/40 overflow-x-auto overflow-y-hidden p-4 flex gap-4">
+      <div  :class="{ 'max-lg:hidden': isMapPanelOpen || (isSearchPanelOpen && !plannerStore.isReadOnly) }"
+        class="flex-1 min-w-0 bg-slate-100/40 overflow-x-auto overflow-y-hidden p-2 sm:p-4 flex gap-4">
         <DayColumn
           v-for="day in plannerStore.days"
           :key="day.id"
@@ -317,21 +584,22 @@ const stopDragRight = () => {
 
         <!-- Button: Add Day Column -->
         <div
+          v-if="!plannerStore.isReadOnly"
           class="w-72 flex-shrink-0 border-2 border-dashed border-slate-300 rounded-3xl h-full flex flex-col items-center justify-center text-slate-400 hover:border-brand-blue hover:text-brand-blue transition cursor-pointer p-6 bg-white/40 group"
           @click="handleAddDay"
         >
           <div class="w-12 h-12 rounded-full bg-white shadow-md flex items-center justify-center mb-2 group-hover:scale-110 transition">
             <Plus class="w-6 h-6 text-brand-blue" />
           </div>
-          <span class="text-xs font-bold text-slate-700 group-hover:text-brand-blue">Thêm Ngày {{ plannerStore.days.length + 1 }}</span>
-          <p class="text-[10px] text-slate-400 mt-1">Mở rộng thêm ngày cho lịch trình của bạn</p>
+          <span class="text-xs font-bold text-slate-700 group-hover:text-brand-blue">Thêm ngày {{ plannerStore.days.length + 1 }}</span>
+          <p class="text-xs text-slate-500 mt-1">Mở rộng thêm ngày cho lịch trình của bạn</p>
         </div>
       </div>
 
       <!-- Right Resizable Handle Bar for Mapbox Map -->
       <div
         v-if="isMapPanelOpen"
-        class="w-1.5 h-full cursor-col-resize bg-slate-200/60 hover:bg-emerald-500 active:bg-emerald-600 transition-colors flex items-center justify-center group z-30 flex-shrink-0"
+        class="max-lg:hidden w-1.5 h-full cursor-col-resize bg-slate-200/60 hover:bg-emerald-500 active:bg-emerald-600 transition-colors flex items-center justify-center group z-30 flex-shrink-0"
         title="Kéo sang trái / phải để điều chỉnh độ rộng bản đồ Mapbox"
         @mousedown="startDragRight"
       >
@@ -341,7 +609,7 @@ const stopDragRight = () => {
       <!-- Floating Expand Button for Right Map Panel when closed -->
       <button
         v-if="!isMapPanelOpen"
-        class="absolute right-2 top-4 z-30 w-8 h-8 rounded-full bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-emerald-600 transition"
+        class="max-lg:hidden absolute right-2 top-4 z-30 w-8 h-8 rounded-full bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-emerald-600 transition"
         title="Mở bản đồ Mapbox"
         @click="toggleMapPanel"
       >
@@ -351,7 +619,7 @@ const stopDragRight = () => {
       <!-- 3. Right Resizable Column: Sticky Mapbox Map -->
       <div
         v-if="isMapPanelOpen"
-        class="h-full flex-shrink-0 relative overflow-hidden"
+        class="max-lg:!w-full h-full flex-shrink-0 relative overflow-hidden"
         :style="{ width: `${mapPanelWidthPercent}%` }"
       >
         <PlannerMap />
@@ -364,5 +632,31 @@ const stopDragRight = () => {
       :is-open="plannerStore.isDetailDrawerOpen"
       @close="plannerStore.closePlaceDetail"
     />
+
+    <!-- 5. Packing Checklist Drawer -->
+    <ChecklistDrawer
+      :is-open="showChecklistDrawer"
+      @close="showChecklistDrawer = false"
+    />
+
+    <!-- 6. Invite & Share RBAC Modal -->
+    <InviteShareModal
+      v-if="showInviteModal"
+      @close="showInviteModal = false"
+    />
   </div>
 </template>
+
+<style scoped>
+.planner-tools button {
+  min-height: 36px;
+  border-radius: 12px;
+}
+@media (max-width: 1023px) {
+  .planner-tools { gap: 8px; padding-inline: 10px; }
+  .planner-tools button { padding-inline: 10px; }
+}
+@media (max-width: 360px) {
+  .planner-tools button { padding-inline: 7px; }
+}
+</style>

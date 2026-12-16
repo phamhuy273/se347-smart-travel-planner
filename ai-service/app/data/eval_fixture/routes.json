@@ -1,0 +1,63 @@
+{
+  "_note": "Ma trận tuyến đường khóa cứng cho 12 ca đánh giá v1 (SCRUM-30). Giá trị duration_minutes chưa gồm transfer_buffer_minutes=15. Cố tình để trống coach giữa EV-HCM và EV-CT cho ca C-10.",
+  "intercity": [
+    {
+      "from": "EV-HC",
+      "to": "EV-ST",
+      "mode": "car",
+      "bidirectional": true,
+      "distance_meters": 6000,
+      "duration_minutes": {"lower": 10, "upper": 15}
+    },
+    {
+      "from": "EV-HN",
+      "to": "EV-NB",
+      "mode": "car",
+      "bidirectional": true,
+      "distance_meters": 95000,
+      "duration_minutes": {"lower": 120, "upper": 150}
+    },
+    {
+      "from": "EV-HCM",
+      "to": "EV-CT",
+      "mode": "car",
+      "bidirectional": true,
+      "distance_meters": 170000,
+      "duration_minutes": {"lower": 120, "upper": 150}
+    }
+  ],
+  "local_area": {
+    "EV-ST": {
+      "car": {
+        "distance_meters": 3000,
+        "duration_minutes": {"lower": 8, "upper": 10}
+      }
+    },
+    "EV-NB": {
+      "walk": {
+        "distance_meters": 1200,
+        "duration_minutes": {"lower": 10, "upper": 15}
+      },
+      "car": {
+        "distance_meters": 8000,
+        "duration_minutes": {"lower": 15, "upper": 25}
+      }
+    },
+    "EV-CT": {
+      "car": {
+        "distance_meters": 5000,
+        "duration_minutes": {"lower": 10, "upper": 15}
+      },
+      "walk": {
+        "distance_meters": 1200,
+        "duration_minutes": {"lower": 10, "upper": 15}
+      }
+    },
+    "EV-BT": {
+      "car": {
+        "distance_meters": 6000,
+        "duration_minutes": {"lower": 20, "upper": 30}
+      }
+    }
+  }
+}

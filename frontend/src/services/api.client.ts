@@ -108,7 +108,7 @@ apiClient.interceptors.response.use(
       // Chuyển hướng về login nếu không ở các trang công khai
       const currentPath = window.location.pathname;
       const publicPaths = ['/login', '/register', '/', '/verify-email', '/forgot-password'];
-      if (!publicPaths.includes(currentPath)) {
+      if (!publicPaths.includes(currentPath) && !currentPath.startsWith('/share/')) {
         window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
       }
 

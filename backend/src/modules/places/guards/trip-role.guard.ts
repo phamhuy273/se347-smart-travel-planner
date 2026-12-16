@@ -40,34 +40,17 @@ export class TripRoleGuard implements CanActivate {
     // 1. Trích xuất và xác thực JWT Token
     const authHeader = request.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      // Hỗ trợ test trực tiếp trên Swagger khi đang phát triển (NODE_ENV=development)
-      const nodeEnv = this.configService.get<string>('NODE_ENV') || 'development';
-      if (nodeEnv === 'development') {
-        request.user = {
-          userId: 'dev-owner-uuid',
-          email: 'dev@wanderflow.com',
-          role: 'OWNER',
-        };
-        return true;
-      }
       throw new UnauthorizedException('Vui lòng đăng nhập (Thiếu Bearer Token)');
     }
 
     const token = authHeader.split(' ')[1];
-    if (token === 'dev' || token === 'test') {
-      request.user = {
-        userId: 'dev-owner-uuid',
-        email: 'dev@wanderflow.com',
-        role: 'OWNER',
-      };
-      return true;
-    }
-
     let payload: any;
     try {
-      const secret = this.configService.get<string>('JWT_SECRET');
+      const secret =
+        this.configService.get<string>('JWT_SECRET') ||
+        'super_secret_wanderflow_jwt_key_2026_se347_development';
       payload = await this.jwtService.verifyAsync(token, { secret });
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException('Token xác thực không hợp lệ hoặc đã hết hạn');
     }
 
@@ -78,15 +61,11 @@ export class TripRoleGuard implements CanActivate {
 
     // Gán thông tin user vào request để các controller/decorator khác có thể tái sử dụng
     request.user = {
+      id: userId,
       userId,
       email: payload.email,
       ...payload,
     };
-
-    // Nếu đang ở chế độ thử nghiệm nội bộ (dev-owner) -> Luôn cho phép truy cập để test Swagger
-    if (request.user?.userId === 'dev-owner-uuid') {
-      return true;
-    }
 
     // 2. Lấy danh sách các quyền yêu cầu từ Decorator @TripRoles
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(TRIP_ROLES_KEY, [
@@ -101,29 +80,34 @@ export class TripRoleGuard implements CanActivate {
 
     // 3. Xác định tripId từ route params
     let tripId = request.params?.tripId;
-    const placeId = request.params?.id;
+    const idParam = request.params?.id;
 
-    if (!tripId && placeId) {
-      // Trường hợp route theo địa điểm (ví dụ: PATCH /places/:id/reorder, DELETE /places/:id)
-      const place = await this.prisma.placeItem.findUnique({
-        where: { id: placeId },
-        select: { trip_id: true },
-      });
+    if (!tripId && idParam) {
+      const routePath: string = request.route?.path || request.originalUrl || '';
+      if (routePath.includes('/trips/:id')) {
+        tripId = idParam;
+      } else {
+        // Trường hợp route theo địa điểm (ví dụ: PATCH /places/:id/reorder, DELETE /places/:id)
+        const place = await this.prisma.placeItem.findUnique({
+          where: { id: idParam },
+          select: { trip_id: true },
+        });
 
-      if (!place) {
-        throw new NotFoundException(`Không tìm thấy địa điểm với mã id: ${placeId}`);
+        if (!place) {
+          throw new NotFoundException(`Không tìm thấy địa điểm với mã id: ${idParam}`);
+        }
+        tripId = place.trip_id;
       }
-      tripId = place.trip_id;
     }
 
     if (!tripId) {
       throw new BadRequestException('Không thể xác định mã chuyến đi (tripId) để kiểm tra quyền hạn');
     }
 
-    // 4. Kiểm tra sự tồn tại của Chuyến đi
-    const trip = await this.prisma.trip.findUnique({
-      where: { id: tripId },
-      select: { id: true, owner_id: true },
+    // 4. Kiểm tra sự tồn tại của Chuyến đi (chưa bị xóa mềm)
+    const trip = await this.prisma.trip.findFirst({
+      where: { id: tripId, is_deleted: false },
+      select: { id: true, owner_id: true, visibility: true },
     });
 
     if (!trip) {
@@ -132,6 +116,7 @@ export class TripRoleGuard implements CanActivate {
 
     // 5. Nếu là OWNER của chuyến đi -> Luôn luôn có toàn quyền
     if (trip.owner_id === userId) {
+      request.tripRole = UserRole.OWNER;
       return true;
     }
 
@@ -152,6 +137,7 @@ export class TripRoleGuard implements CanActivate {
 
     // 7. Kiểm tra vai trò của thành viên có nằm trong danh sách quyền cho phép không
     if (requiredRoles.includes(member.role)) {
+      request.tripRole = member.role;
       return true;
     }
 

@@ -1,0 +1,78 @@
+{
+  "_note": "Bộ địa danh khóa cứng cho 12 ca đánh giá v1 (SCRUM-30 / docs/evaluation/cases-v1.md). Dữ liệu synthetic benchmark facts, không dùng cho live production.",
+  "places": [
+    {
+      "place_id": "EV-HC",
+      "name": "Hải Châu",
+      "province": "Đà Nẵng",
+      "aliases": ["quận hải châu"],
+      "coordinates": [108.2208, 16.0471]
+    },
+    {
+      "place_id": "EV-ST",
+      "name": "Sơn Trà",
+      "province": "Đà Nẵng",
+      "aliases": ["quận sơn trà"],
+      "coordinates": [108.2453, 16.0861]
+    },
+    {
+      "place_id": "EV-HN",
+      "name": "Hà Nội",
+      "province": "Hà Nội",
+      "aliases": ["ha noi", "hanoi"],
+      "coordinates": [105.8342, 21.0278]
+    },
+    {
+      "place_id": "EV-NB",
+      "name": "Ninh Bình",
+      "province": "Ninh Bình",
+      "aliases": ["ninh binh"],
+      "coordinates": [105.975, 20.2539]
+    },
+    {
+      "place_id": "EV-HCM",
+      "name": "Thành phố Hồ Chí Minh",
+      "province": "Thành phố Hồ Chí Minh",
+      "aliases": ["tp.hcm", "tp hcm", "tphcm", "hồ chí minh", "sài gòn"],
+      "coordinates": [106.7009, 10.7769]
+    },
+    {
+      "place_id": "EV-CT",
+      "name": "Cần Thơ",
+      "province": "Cần Thơ",
+      "aliases": ["can tho"],
+      "coordinates": [105.7469, 10.0452]
+    },
+    {
+      "place_id": "EV-TP-HCM",
+      "name": "Tân Phú",
+      "province": "Thành phố Hồ Chí Minh",
+      "label": "Quận Tân Phú, Thành phố Hồ Chí Minh",
+      "aliases": ["quận tân phú"],
+      "coordinates": [106.628, 10.7905]
+    },
+    {
+      "place_id": "EV-TP-DN",
+      "name": "Tân Phú",
+      "province": "Đồng Nai",
+      "label": "Huyện Tân Phú, tỉnh Đồng Nai",
+      "aliases": ["huyện tân phú"],
+      "coordinates": [107.434, 11.2735]
+    },
+    {
+      "place_id": "EV-BT",
+      "name": "Ba Tơ",
+      "province": "Quảng Ngãi",
+      "aliases": ["trung tâm ba tơ", "khu vực tham quan ba tơ"],
+      "coordinates": [108.7336, 14.7731]
+    },
+    {
+      "place_id": "EV-EMPTY",
+      "name": "Đảo Cồn Cỏ",
+      "province": "Quảng Trị",
+      "aliases": ["cồn cỏ"],
+      "coordinates": [107.338, 17.161]
+    }
+  ],
+  "outside_vietnam": ["paris", "london", "tokyo", "bangkok", "singapore", "seoul"]
+}

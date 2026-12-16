@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { AuthService } from './auth.service';
-import { ConflictException, UnauthorizedException, NotFoundException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException, NotFoundException, BadRequestException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
 describe('AuthService', () => {
@@ -191,5 +191,105 @@ describe('AuthService', () => {
     await expect(
       service.forgotPassword({ email: 'nonexistent@test.com' }),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should reject mock: Google credential when mock auth env flags are disabled', async () => {
+    const prevVitest = process.env.VITEST;
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevAllowMock = process.env.ALLOW_MOCK_GOOGLE_AUTH;
+    delete process.env.VITEST;
+    process.env.NODE_ENV = 'development';
+    delete process.env.ALLOW_MOCK_GOOGLE_AUTH;
+
+    try {
+      await expect(
+        service.googleLogin({
+          credential: 'mock:attacker',
+          email: 'victim@test.com',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    } finally {
+      if (prevVitest !== undefined) process.env.VITEST = prevVitest;
+      else delete process.env.VITEST;
+      if (prevNodeEnv !== undefined) process.env.NODE_ENV = prevNodeEnv;
+      else delete process.env.NODE_ENV;
+      if (prevAllowMock !== undefined) process.env.ALLOW_MOCK_GOOGLE_AUTH = prevAllowMock;
+    }
+  });
+
+  it('should update user profile cleanly', async () => {
+    mockPrisma.user.update.mockResolvedValueOnce({
+      id: 'user-1',
+      email: 'user@test.com',
+      full_name: 'Huy Updated',
+      bio: 'Thich du lich',
+      phone_number: '0901234567',
+      avatar_url: null,
+      is_verified: true,
+    });
+
+    const result = await service.updateProfile('user-1', {
+      full_name: ' Huy Updated ',
+      bio: ' Thich du lich ',
+      phone_number: '0901234567',
+    });
+
+    expect(result.full_name).toBe('Huy Updated');
+    expect(mockPrisma.user.update).toHaveBeenCalled();
+  });
+
+  it('should change password when current password matches and revoke refresh tokens', async () => {
+    const hashed = await bcrypt.hash('OldPass@123', 10);
+    mockPrisma.user.findUnique.mockResolvedValueOnce({
+      id: 'user-1',
+      password_hash: hashed,
+    });
+    (mockPrisma as any).$transaction = vi.fn().mockResolvedValueOnce([{}, { count: 1 }]);
+
+    const res = await service.changePassword('user-1', {
+      current_password: 'OldPass@123',
+      new_password: 'NewPass@456',
+    });
+
+    expect(res.message).toContain('Đổi mật khẩu thành công');
+    expect((mockPrisma as any).$transaction).toHaveBeenCalled();
+  });
+
+  it('should reject changePassword for Google-only users without password_hash', async () => {
+    mockPrisma.user.findUnique.mockResolvedValueOnce({
+      id: 'user-google',
+      password_hash: null,
+    });
+
+    await expect(
+      service.changePassword('user-google', {
+        current_password: 'Any',
+        new_password: 'NewPass@456',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('should revoke refresh tokens on resetPassword', async () => {
+    const otpHash = await bcrypt.hash('123456', 10);
+    mockPrisma.user.findUnique.mockResolvedValueOnce({
+      id: 'user-1',
+      email: 'reset@test.com',
+      verify_token: otpHash,
+      verify_token_expires_at: new Date(Date.now() + 100000),
+    });
+    mockPrisma.user.update.mockResolvedValueOnce({});
+    mockPrisma.refreshToken.updateMany.mockClear();
+
+    const res = await service.resetPassword({
+      email: 'reset@test.com',
+      otp: '123456',
+      new_password: 'NewPass@456',
+    });
+
+    expect(res.message).toContain('Đặt lại mật khẩu thành công');
+    expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { user_id: 'user-1', is_revoked: false },
+      data: { is_revoked: true },
+    });
   });
 });

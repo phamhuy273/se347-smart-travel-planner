@@ -1,13 +1,17 @@
 <script setup lang="ts">
+import AiPlanner from './AiPlanner.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth.store';
 import { useActivityStore } from '@/stores/activity.store';
+import { useToastStore } from '@/stores/toast.store';
 import { createTrip, uploadImage } from '@/services/trip.service';
 import { goongService } from '@/services/goong.service';
 import { useDebounce } from '@/composables/useDebounce';
 import { formatTripDate, getTripDays } from '@/utils/trip-date';
 import type { Trip } from '@/types/trip';
 
+const props = defineProps<{ startWithAi?: boolean }>();
+const useAi = ref(!!props.startWithAi);
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'created', trip: Trip): void;
@@ -15,12 +19,14 @@ const emit = defineEmits<{
 
 const authStore = useAuthStore();
 const activityStore = useActivityStore();
+const toastStore = useToastStore();
 const img = (name: string) => new URL(`../../assets/my_planner/${name}`, import.meta.url).href;
 
 let keepPreview = false;
 const title = ref('');
 const destination = ref('');
 const description = ref('');
+const visibility = ref<'PRIVATE' | 'UNLISTED' | 'PUBLIC'>('PRIVATE');
 const startDate = ref('');
 const endDate = ref('');
 const coverFile = ref<File | null>(null);
@@ -88,7 +94,7 @@ const handleEscape = (event: KeyboardEvent) => {
 onMounted(() => {
   document.body.style.overflow = 'hidden';
   window.addEventListener('keydown', handleEscape);
-  titleInput.value?.focus();
+  if (!useAi.value) titleInput.value?.focus();
 });
 
 onBeforeUnmount(() => {
@@ -159,6 +165,7 @@ const submitTrip = async () => {
       destination: destination.value.trim(),
       start_date: startDate.value,
       end_date: endDate.value,
+      visibility: visibility.value,
     };
 
     if (description.value.trim()) payload.description = description.value.trim();
@@ -177,6 +184,11 @@ const submitTrip = async () => {
       type: 'CREATE_TRIP',
       text: `Bạn vừa tạo chuyến đi "${created?.title || title.value}"`,
     });
+    toastStore.success(
+      visibility.value === 'PUBLIC'
+        ? `Đã tạo chuyến đi "${created?.title || title.value}" và đăng lên Khám phá!`
+        : `Đã tạo chuyến đi "${created?.title || title.value}".`,
+    );
     emit('created', {
       id: created?.id,
       title: created?.title || title.value,
@@ -189,7 +201,9 @@ const submitTrip = async () => {
       owner: authStore.user ? { id: authStore.user.id, full_name: authStore.displayName } : undefined,
       image: created?.cover_image_url || finalCoverUrl || 'DaLat.png',
       cover_image_url: created?.cover_image_url || finalCoverUrl || undefined,
-      status: 'Đang lên kế hoạch',
+      visibility: created?.visibility || visibility.value,
+      my_role: 'OWNER',
+      status: visibility.value === 'PUBLIC' ? 'Công khai' : visibility.value === 'UNLISTED' ? 'Chia sẻ qua link' : 'Đang lên kế hoạch',
       secondary: 'Của tôi',
       start_date: created?.start_date || startDate.value,
       end_date: created?.end_date || endDate.value,
@@ -217,7 +231,12 @@ const submitTrip = async () => {
           <button class="modal-close" type="button" aria-label="Đóng modal" @click="emit('close')">×</button>
         </header>
 
-        <form class="create-trip-form" @submit.prevent="submitTrip">
+        <div class="trip-mode" role="group" aria-label="Cách tạo chuyến đi">
+          <button type="button" :aria-pressed="!useAi" @click="useAi=false">Tự lên lịch</button>
+          <button type="button" :aria-pressed="useAi" @click="useAi=true">Trợ lý AI</button>
+        </div>
+        <AiPlanner v-if="useAi" @close="emit('close')" />
+        <form v-show="!useAi" class="create-trip-form" @submit.prevent="submitTrip">
           <label class="form-field">
             <span>Tên chuyến đi <b>*</b></span>
             <input ref="titleInput" v-model="title" placeholder="Ví dụ: Khám phá Đà Lạt" maxlength="80" required />
@@ -323,6 +342,39 @@ const submitTrip = async () => {
             </div>
           </div>
 
+          <fieldset class="visibility-fieldset">
+            <legend>Quyền riêng tư (Visibility)</legend>
+            <div class="visibility-grid">
+              <button
+                type="button"
+                class="vis-option"
+                :class="{ active: visibility === 'PRIVATE' }"
+                @click="visibility = 'PRIVATE'"
+              >
+                <strong>🔒 Riêng tư</strong>
+                <small>Chỉ mình bạn & thành viên được mời</small>
+              </button>
+              <button
+                type="button"
+                class="vis-option"
+                :class="{ active: visibility === 'UNLISTED' }"
+                @click="visibility = 'UNLISTED'"
+              >
+                <strong>🔗 Có link xem</strong>
+                <small>Ai có link chia sẻ đều xem được</small>
+              </button>
+              <button
+                type="button"
+                class="vis-option"
+                :class="{ active: visibility === 'PUBLIC' }"
+                @click="visibility = 'PUBLIC'"
+              >
+                <strong>🌐 Công khai</strong>
+                <small>Hiển thị lên bảng tin Khám phá</small>
+              </button>
+            </div>
+          </fieldset>
+
           <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
 
           <footer class="modal-footer">
@@ -338,6 +390,9 @@ const submitTrip = async () => {
 </template>
 
 <style scoped>
+.trip-mode {display:flex;gap:6px;margin:12px 24px 0}
+.trip-mode button {min-height:44px;font-size:14px;cursor:pointer;color:#11655c;padding:8px 14px;border-radius:20px;font-weight:600}
+.trip-mode [aria-pressed=true]{background:#d9efe7}
 .modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; overflow-y: auto; place-items: center; padding: 28px; background: rgb(4 59 92 / 38%); backdrop-filter: blur(6px); font-family: 'Be Vietnam Pro', sans-serif; animation: modal-fade-in 160ms ease-out; }
 .create-trip-modal { width: min(790px, 100%); max-height: calc(100dvh - 56px); overflow-y: auto; border: 1px solid rgb(10 78 72 / 24%); border-radius: 24px; background: rgb(255 254 246 / 98%); box-shadow: 0 24px 70px rgb(4 59 92 / 30%); animation: modal-rise 220ms ease-out; }
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 28px 30px 20px; border-bottom: 1px solid rgb(117 125 111 / 20%); }
@@ -413,7 +468,14 @@ const submitTrip = async () => {
 .trip-description { width: 100%; min-height: 82px; resize: vertical; border: 1px solid rgb(117 125 111 / 32%); border-radius: 13px; background: white; color: #152d3a; padding: 12px 15px 25px; font-size: 14px; outline: 0; }
 .description-count { position: absolute; right: 13px; bottom: 9px; color: #90978c; font-size: 11px; }
 
-.cover-fieldset, .date-fieldset { min-width: 0; margin: 0 0 20px; border: 0; padding: 0; }
+.cover-fieldset, .date-fieldset, .visibility-fieldset { min-width: 0; margin: 0 0 20px; border: 0; padding: 0; }
+.visibility-fieldset legend { display: block; margin-bottom: 8px; padding: 0; color: #173f54; font-size: 14px; font-weight: 600; }
+.visibility-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.vis-option { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 11px 12px; border: 1px solid rgb(117 125 111 / 32%); border-radius: 13px; background: white; text-align: left; cursor: pointer; transition: all 140ms ease; }
+.vis-option strong { font-size: 13px; color: #152d3a; }
+.vis-option small { font-size: 11px; color: #757d6f; line-height: 1.35; }
+.vis-option.active { border-color: #128078; background: rgb(18 128 120 / 8%); box-shadow: 0 0 0 2px rgb(18 128 120 / 20%); }
+@media (max-width: 600px) { .visibility-grid { grid-template-columns: 1fr; } }
 .cover-dropzone { position: relative; display: grid; width: 100%; height: 170px; margin-top: 10px; overflow: hidden; place-items: center; border: 1.5px dashed rgb(18 128 120 / 52%); border-radius: 15px; background: rgb(107 195 242 / 8%); cursor: pointer; transition: opacity 150ms ease; }
 .cover-dropzone.is-uploading { opacity: 0.7; cursor: wait; }
 .cover-dropzone > div { display: flex; align-items: center; flex-direction: column; gap: 5px; color: #245766; text-align: center; }

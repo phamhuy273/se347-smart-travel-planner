@@ -32,6 +32,17 @@ const routes: Array<RouteRecordRaw> = [
     name: 'VerifyEmail',
     component: () => import('@/views/auth/VerifyEmailView.vue'),
   },
+  {
+    path: '/share/:id',
+    name: 'SharedTrip',
+    component: () => import('@/views/explore/SharedTripView.vue'),
+  },
+  {
+    path: '/invite/:token',
+    name: 'AcceptInvite',
+    component: () => import('@/views/collab/AcceptInviteView.vue'),
+    meta: { requiresAuth: true },
+  },
 
   // 2. Main Layout Routes (Màn 4 Dashboard & Màn 5 Chuyến đi)
   {
@@ -48,6 +59,21 @@ const routes: Array<RouteRecordRaw> = [
         path: 'trips',
         name: 'MyTrips',
         component: () => import('@/views/trips/MyTripsView.vue'),
+      },
+      {
+        path: 'explore',
+        name: 'Explore',
+        component: () => import('@/views/explore/ExploreView.vue'),
+      },
+      {
+        path: 'map',
+        name: 'WorldMap',
+        component: () => import('@/views/explore/WorldMapView.vue'),
+      },
+      {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/ProfileView.vue'),
       },
     ],
   },

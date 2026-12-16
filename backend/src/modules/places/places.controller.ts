@@ -19,7 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { PlacesService } from './places.service';
-import { CreatePlaceDto, UpdatePlaceDto, ReorderPlaceDto } from './dto';
+import { CreatePlaceDto, UpdatePlaceDto, ReorderPlaceDto, BatchReorderPlacesDto } from './dto';
 import { TripRoleGuard } from './guards/trip-role.guard';
 import { TripRoles } from './decorators/trip-roles.decorator';
 import { TrimmedUUIDPipe } from '../../common/pipes/trimmed-uuid.pipe';
@@ -186,5 +186,24 @@ export class PlacesController {
   @ApiResponse({ status: 404, description: 'Không tìm thấy địa điểm' })
   async deletePlace(@Param('id', new TrimmedUUIDPipe()) id: string) {
     return this.placesService.deletePlace(id);
+  }
+
+  /**
+   * API Cập nhật thứ tự hàng loạt địa điểm trong một ngày (Tối ưu lộ trình).
+   * Yêu cầu quyền: OWNER hoặc EDITOR của chuyến đi.
+   */
+  @Patch('trips/:tripId/days/:dayId/reorder-places')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(TripRoleGuard)
+  @TripRoles(UserRole.OWNER, UserRole.EDITOR)
+  @ApiOperation({
+    summary: '7. Cập nhật thứ tự hàng loạt địa điểm trong ngày (Tối ưu lộ trình)',
+  })
+  async batchReorderDayPlaces(
+    @Param('tripId', new TrimmedUUIDPipe()) tripId: string,
+    @Param('dayId', new TrimmedUUIDPipe()) dayId: string,
+    @Body() dto: BatchReorderPlacesDto,
+  ) {
+    return this.placesService.batchReorderDayPlaces(tripId, dayId, dto.place_ids);
   }
 }

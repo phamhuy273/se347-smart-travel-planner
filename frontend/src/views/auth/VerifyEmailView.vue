@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TripLogo from '@/components/common/TripLogo.vue';
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { CheckCircle2, AlertCircle, Loader2, ArrowRight, Mail, Home } from 'lucide-vue-next';
@@ -91,9 +92,7 @@ onMounted(() => {
         class="max-w-7xl mx-auto flex items-center justify-between px-6 py-3 rounded-full bg-white/85 backdrop-blur-md border border-white/70 shadow-sm"
       >
         <router-link to="/" class="flex items-center gap-1 group">
-          <span class="text-2xl font-black tracking-tight text-slate-800 group-hover:text-brand-orange transition">
-            Trip<span class="text-brand-blue">Planner</span>
-          </span>
+          <TripLogo />
         </router-link>
 
         <router-link
@@ -138,7 +137,7 @@ onMounted(() => {
 
           <button
             type="button"
-            class="w-full py-3 px-6 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white text-xs font-bold shadow-lg shadow-orange-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+            class="auth-action from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] shadow-orange-500/25"
             @click="router.push({ path: '/login', query: { verified: 'true', email: userEmail } })"
           >
             <span>Đăng nhập ngay</span>
@@ -174,7 +173,7 @@ onMounted(() => {
 
             <router-link
               to="/login"
-              class="w-full py-3 px-6 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white text-xs font-bold shadow-lg shadow-orange-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+              class="auth-action from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] shadow-orange-500/25"
             >
               <span>Về trang Đăng nhập</span>
               <ArrowRight class="w-4 h-4" />
@@ -187,7 +186,7 @@ onMounted(() => {
 
     <!-- Footer -->
     <footer class="relative z-10 w-full text-center py-3 text-[11px] text-slate-600/80">
-      © 2026 TripPlanner (Wanderflow). All rights reserved.
+      © 2026 TripPlanner
     </footer>
   </div>
 </template>

@@ -1,0 +1,26 @@
+{
+  "_note": "Thời gian/quãng đường tự dựng để thử, không phải kết quả định tuyến trực tiếp hay lịch vận tải. Chặng có hướng; bidirectional=true nghĩa là người soạn dữ liệu khai báo rõ chiều ngược lại có cùng số liệu. Mode không có dòng nào = thiếu dữ liệu (ví dụ coach/train Hà Nội–Ninh Bình cố ý để trống), không được lấy thời gian ô tô thay thế.",
+  "intercity": [
+    {"from": "FX-HN", "to": "FX-NB", "mode": "car", "bidirectional": true, "distance_meters": 95000, "duration_minutes": {"lower": 100, "upper": 130}},
+    {"from": "FX-HN", "to": "FX-NB", "mode": "motorbike", "bidirectional": true, "distance_meters": 95000, "duration_minutes": {"lower": 120, "upper": 160}},
+    {"from": "FX-HN", "to": "FX-HB-HB", "mode": "car", "bidirectional": true, "distance_meters": 75000, "duration_minutes": {"lower": 90, "upper": 120}},
+    {"from": "FX-DN", "to": "FX-HA", "mode": "car", "bidirectional": true, "distance_meters": 30000, "duration_minutes": {"lower": 40, "upper": 55}},
+    {"from": "FX-DN", "to": "FX-HA", "mode": "motorbike", "bidirectional": true, "distance_meters": 30000, "duration_minutes": {"lower": 45, "upper": 60}},
+    {"from": "FX-HC", "to": "FX-ST", "mode": "car", "bidirectional": true, "distance_meters": 6000, "duration_minutes": {"lower": 15, "upper": 25}},
+    {"from": "FX-HC", "to": "FX-ST", "mode": "motorbike", "bidirectional": true, "distance_meters": 6000, "duration_minutes": {"lower": 15, "upper": 25}},
+    {"from": "FX-HCM", "to": "FX-CT", "mode": "car", "bidirectional": true, "distance_meters": 170000, "duration_minutes": {"lower": 180, "upper": 230}}
+  ],
+  "local_area": {
+    "_note": "Một khoảng thời gian điển hình cho mọi chặng nội vùng trong khu vực (anchor↔POI, POI↔POI). Đây là giả định lập lịch của fixture, không phải tuyến thật.",
+    "FX-HN": {"car": {"distance_meters": 5000, "duration_minutes": {"lower": 15, "upper": 30}}, "motorbike": {"distance_meters": 5000, "duration_minutes": {"lower": 15, "upper": 25}}},
+    "FX-NB": {"car": {"distance_meters": 12000, "duration_minutes": {"lower": 20, "upper": 35}}, "motorbike": {"distance_meters": 12000, "duration_minutes": {"lower": 25, "upper": 40}}},
+    "FX-DN": {"car": {"distance_meters": 7000, "duration_minutes": {"lower": 15, "upper": 25}}, "motorbike": {"distance_meters": 7000, "duration_minutes": {"lower": 15, "upper": 25}}},
+    "FX-HC": {"walk": {"distance_meters": 1500, "duration_minutes": {"lower": 20, "upper": 30}}, "motorbike": {"distance_meters": 2000, "duration_minutes": {"lower": 5, "upper": 10}}, "car": {"distance_meters": 2000, "duration_minutes": {"lower": 5, "upper": 15}}},
+    "FX-ST": {"motorbike": {"distance_meters": 6000, "duration_minutes": {"lower": 10, "upper": 20}}, "car": {"distance_meters": 6000, "duration_minutes": {"lower": 10, "upper": 20}}},
+    "FX-HA": {"walk": {"distance_meters": 1200, "duration_minutes": {"lower": 15, "upper": 25}}, "motorbike": {"distance_meters": 3000, "duration_minutes": {"lower": 5, "upper": 15}}},
+    "FX-HCM": {"car": {"distance_meters": 6000, "duration_minutes": {"lower": 20, "upper": 40}}, "motorbike": {"distance_meters": 6000, "duration_minutes": {"lower": 15, "upper": 30}}},
+    "FX-CT": {"car": {"distance_meters": 6000, "duration_minutes": {"lower": 15, "upper": 25}}, "motorbike": {"distance_meters": 6000, "duration_minutes": {"lower": 15, "upper": 25}}},
+    "FX-HB-HB": {"car": {"distance_meters": 8000, "duration_minutes": {"lower": 15, "upper": 30}}},
+    "FX-HB-BL": {"motorbike": {"distance_meters": 8000, "duration_minutes": {"lower": 20, "upper": 30}}}
+  }
+}

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, reactive } from 'vue';
+import TripLogo from '@/components/common/TripLogo.vue';
+import { ref, reactive, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { User, Mail, Lock, Eye, EyeOff, Home, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-vue-next';
 import authBg from '@/assets/auth-bg.png';
@@ -122,41 +123,22 @@ const handleResend = async () => {
   }
 };
 
+const googleClientId = ref(import.meta.env.VITE_GOOGLE_CLIENT_ID || '');
+const isGoogleLoaded = ref(false);
+
 const finishGoogleAuth = async (credential: string, email?: string, full_name?: string) => {
-  const response: any = await apiClient.post('/auth/google', {
-    credential,
-    email,
-    full_name,
-    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-  });
-
-  const authData = response.data || response;
-  authStore.setAuth(authData.accessToken, authData.user);
-  router.push('/dashboard');
-};
-
-const handleGoogleLogin = async () => {
   isLoading.value = true;
   errorMessage.value = '';
-
   try {
-    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    const response: any = await apiClient.post('/auth/google', {
+      credential,
+      email,
+      full_name,
+    });
 
-    if (googleClientId && (window as any).google?.accounts?.id) {
-      (window as any).google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: async (res: any) => {
-          if (res?.credential) {
-            await finishGoogleAuth(res.credential);
-          }
-        },
-      });
-      (window as any).google.accounts.id.prompt();
-      return;
-    }
-
-    // Dev Mock Google Sign-In
-    await finishGoogleAuth('mock:google_traveler', 'google.wanderer@gmail.com', 'Google Explorer');
+    const authData = response.data || response;
+    authStore.setAuth(authData.accessToken, authData.user);
+    router.push('/dashboard');
   } catch (err: any) {
     errorMessage.value =
       err?.response?.data?.message ||
@@ -164,6 +146,57 @@ const handleGoogleLogin = async () => {
       'Đăng ký Google thất bại. Vui lòng thử lại!';
   } finally {
     isLoading.value = false;
+  }
+};
+
+const initGoogleSignIn = () => {
+  if (!googleClientId.value || typeof window === 'undefined') return;
+
+  let retries = 0;
+  const tryInit = () => {
+    if ((window as any).google?.accounts?.id) {
+      (window as any).google.accounts.id.initialize({
+        client_id: googleClientId.value,
+        callback: async (res: any) => {
+          if (res?.credential) {
+            await finishGoogleAuth(res.credential);
+          }
+        },
+      });
+
+      const container = document.getElementById('googleRegisterBtnContainer');
+      if (container) {
+        (window as any).google.accounts.id.renderButton(container, {
+          theme: 'outline',
+          size: 'large',
+          width: 360,
+          text: 'continue_with',
+          shape: 'pill',
+          locale: 'vi',
+        });
+        isGoogleLoaded.value = true;
+      }
+    } else if (retries < 20) {
+      retries++;
+      setTimeout(tryInit, 200);
+    }
+  };
+  tryInit();
+};
+
+onMounted(() => {
+  initGoogleSignIn();
+});
+
+const handleGoogleLogin = async () => {
+  if (!googleClientId.value) {
+    errorMessage.value =
+      'Hệ thống chưa có Google OAuth Client ID! Vui lòng thêm VITE_GOOGLE_CLIENT_ID vào file frontend/.env để kích hoạt đăng ký Google.';
+    return;
+  }
+
+  if ((window as any).google?.accounts?.id) {
+    (window as any).google.accounts.id.prompt();
   }
 };
 </script>
@@ -182,9 +215,7 @@ const handleGoogleLogin = async () => {
       >
         <!-- Logo -->
         <router-link to="/" class="flex items-center gap-1 group">
-          <span class="text-2xl font-black tracking-tight text-slate-800 group-hover:text-brand-orange transition">
-            Trip<span class="text-brand-blue">Planner</span>
-          </span>
+          <TripLogo />
         </router-link>
 
         <!-- Back to Home Button -->
@@ -274,7 +305,7 @@ const handleGoogleLogin = async () => {
                 href="https://mail.google.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="w-full py-3 px-6 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white text-xs font-bold shadow-lg shadow-orange-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+                class="auth-action from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] shadow-orange-500/25"
               >
                 <span>Mở hộp thư Gmail</span>
                 <ArrowRight class="w-4 h-4" />
@@ -284,7 +315,7 @@ const handleGoogleLogin = async () => {
               <button
                 type="button"
                 :disabled="isResending"
-                class="w-full py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 transition text-xs font-semibold text-slate-700 flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-60"
+                class="w-full min-h-11 py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 transition text-xs font-semibold text-slate-700 flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-60"
                 @click="handleResend"
               >
                 <Mail class="w-3.5 h-3.5 text-slate-500" />
@@ -333,10 +364,12 @@ const handleGoogleLogin = async () => {
             </div>
 
             <!-- Google Login Button -->
+            <div id="googleRegisterBtnContainer" class="w-full flex justify-center overflow-hidden"></div>
             <button
+              v-if="!isGoogleLoaded"
               type="button"
               :disabled="isLoading"
-              class="w-full py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/80 transition text-xs font-semibold text-slate-700 flex items-center justify-center gap-2.5 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-70"
+              class="w-full min-h-11 py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/80 transition text-[13px] font-semibold text-slate-700 flex items-center justify-center gap-2.5 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-70"
               @click="handleGoogleLogin"
             >
               <svg class="w-4 h-4" viewBox="0 0 24 24">
@@ -384,7 +417,7 @@ const handleGoogleLogin = async () => {
                     type="text"
                     placeholder="Nhập họ và tên của bạn"
                     autocomplete="name"
-                    class="w-full pl-10 pr-3.5 py-2 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                    class="w-full pl-10 pr-3.5 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                     :class="errors.full_name ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                 </div>
@@ -405,7 +438,7 @@ const handleGoogleLogin = async () => {
                     type="email"
                     placeholder="Nhập email của bạn"
                     autocomplete="email"
-                    class="w-full pl-10 pr-3.5 py-2 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                    class="w-full pl-10 pr-3.5 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                     :class="errors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                 </div>
@@ -426,7 +459,7 @@ const handleGoogleLogin = async () => {
                     :type="showPassword ? 'text' : 'password'"
                     placeholder="Tối thiểu 8 ký tự (hoa, thường, số)"
                     autocomplete="new-password"
-                    class="w-full pl-10 pr-10 py-2 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                    class="w-full pl-10 pr-10 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                     :class="errors.password ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                   <button
@@ -456,7 +489,7 @@ const handleGoogleLogin = async () => {
                     :type="showConfirmPassword ? 'text' : 'password'"
                     placeholder="Nhập lại mật khẩu"
                     autocomplete="new-password"
-                    class="w-full pl-10 pr-10 py-2 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                    class="w-full pl-10 pr-10 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                     :class="errors.confirmPassword ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                   <button
@@ -485,7 +518,7 @@ const handleGoogleLogin = async () => {
               <button
                 type="submit"
                 :disabled="isLoading"
-                class="w-full mt-3 py-3 px-6 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white text-xs font-bold shadow-lg shadow-orange-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                class="auth-action mt-3 from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] shadow-orange-500/25"
               >
                 <svg
                   v-if="isLoading"
@@ -519,7 +552,7 @@ const handleGoogleLogin = async () => {
 
     <!-- 3. FOOTER COPYRIGHT / PADDING -->
     <footer class="relative z-10 w-full text-center py-3 text-[11px] text-slate-600/80">
-      © 2026 TripPlanner (Wanderflow). All rights reserved.
+      © 2026 TripPlanner
     </footer>
   </div>
 </template>

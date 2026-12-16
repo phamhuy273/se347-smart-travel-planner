@@ -1,0 +1,47 @@
+{
+  "manifest_version": "v1.1-s4-unconfounded",
+  "protocol_doc": "project/docs/evaluation/protocol-v1.md",
+  "cases_doc": "project/docs/evaluation/cases-v1.md",
+  "corpus_version": "v1.0-eval-locked",
+  "case_count": 12,
+  "nominal_runs_per_full_sweep": 120,
+  "repair_rounds_policy": {
+    "H": 2,
+    "L": 2,
+    "M0": 2,
+    "M1": 2
+  },
+  "independent_variables": {
+    "H": "heuristic_no_llm_no_rag",
+    "L": "single_role_llm_no_rag",
+    "M0": "multi_agent_4_roles_no_rag",
+    "M1": "multi_agent_4_roles_with_rag"
+  },
+  "model_config": {
+    "temperature": 0.2,
+    "top_p": 1.0,
+    "max_output_tokens_per_call": 2048
+  },
+  "resource_limits": {
+    "external_http_calls": 32,
+    "model_calls": 5,
+    "total_tokens": 16000,
+    "warm_deadline_seconds": 90,
+    "max_concurrent_plans": 2
+  },
+  "poi_query_limit": 6,
+  "retrieval_config": {
+    "top_k": 3,
+    "rating_scale": "0..4"
+  },
+  "sha256_hashes": {
+    "app/data/eval_fixture/corpus_gold.json": "af90e0446846dea18460685e0a744c4085d3edbb9de022432f4875288e862393",
+    "app/data/eval_fixture/oracles.json": "0d9df93b4f5ecae2308000e7c7fd7c2bc8dc7a19c1ba2472b01ec0e290da68c0",
+    "app/data/eval_fixture/places.json": "5cd5a31643654442a312d8c39004fdbb07abe59ba7ea955b4a23e2fe34496295",
+    "app/data/eval_fixture/pois.json": "a9d19b21a331a729f0975b201c9662d36748c83554abaadf235c8d460b60ec0c",
+    "app/data/eval_fixture/prices.json": "73b1623d78b25f5d4f68ccd84b3bb48b2fbed5e35e39ba32ac662a1782e970a8",
+    "app/data/eval_fixture/routes.json": "0c2f0a6a41a8518c14013ccf95ec0a2ab741c6f3aa4d0b9ba76613a85d6977b6",
+    "app/eval/cases_v1.py": "88a0ef99ab08a8457c733ce066c1ee1ed4e55c3dff2e11c886727d07a37c67f3",
+    "app/eval/runner_v2.py": "450944724f27194cb930da9bb2c73e5ce4397387dfe2a6b528c9aca0e6c75e18"
+  }
+}

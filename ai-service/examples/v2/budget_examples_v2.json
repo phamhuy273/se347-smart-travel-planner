@@ -1,0 +1,686 @@
+{
+  "_note": "Các ví dụ mẫu kết quả tính chi phí chuyến đi theo Issue #12 (Trần Lê Khánh Hưng, Sprint 2 SE214). Dữ liệu tính bằng BudgetCalculator và FixtureCostCatalog.",
+  "case_1_within_budget_2d2p": {
+    "description": "Tình huống 1: 2 người đi 2 ngày Hà Nội - Ninh Bình, ngân sách 3.000.000đ. Đủ dữ liệu giá, tổng chi phí 2.460.000đ thỏa mãn ngân sách.",
+    "request_summary": {
+      "origin": "Hà Nội",
+      "destination": "Ninh Bình",
+      "days": 2,
+      "travelers": 2,
+      "budget_vnd": 3000000,
+      "trip_type": "round_trip"
+    },
+    "budget": {
+      "items": [
+        {
+          "cost_id": "C-OUT",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L1"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-RETURN",
+          "category": "transport",
+          "basis_refs": [
+            "D2-L4"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-LOCAL",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L2",
+            "D1-L3",
+            "D1-L4",
+            "D2-L1",
+            "D2-L2",
+            "D2-L3"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-LOCAL-MOTORBIKE"
+          ]
+        },
+        {
+          "cost_id": "C-STAY",
+          "category": "stay",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "room_night",
+          "unit_price_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "amount_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-STAY"
+          ]
+        },
+        {
+          "cost_id": "C-FOOD",
+          "category": "food",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 12.0,
+          "unit": "person_meal",
+          "unit_price_range_vnd": {
+            "lower": 80000,
+            "upper": 80000
+          },
+          "amount_range_vnd": {
+            "lower": 960000,
+            "upper": 960000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-FOOD"
+          ]
+        },
+        {
+          "cost_id": "C-ACTIVITY",
+          "category": "activity",
+          "basis_refs": [
+            "D1-S3",
+            "D2-S2"
+          ],
+          "required": true,
+          "quantity": 4.0,
+          "unit": "person_visit",
+          "unit_price_range_vnd": {
+            "lower": 100000,
+            "upper": 100000
+          },
+          "amount_range_vnd": {
+            "lower": 400000,
+            "upper": 400000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-ACTIVITY"
+          ]
+        },
+        {
+          "cost_id": "C-OTHER",
+          "category": "other",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 0.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "not_applicable",
+          "source_ids": [],
+          "assumption_ids": [
+            "A-NO-OTHER"
+          ]
+        }
+      ],
+      "quantity_basis": {
+        "room_count": 1,
+        "nights": 1,
+        "person_meals": 12
+      },
+      "manifest_complete": true,
+      "missing_cost_ids": [],
+      "known_subtotal_range_vnd": {
+        "lower": 2460000,
+        "upper": 2460000
+      },
+      "total_range_vnd": {
+        "lower": 2460000,
+        "upper": 2460000
+      },
+      "within_budget": true
+    },
+    "feasibility": "infeasible",
+    "violations": [
+      {
+        "code": "DAILY_TRAVEL_CAP_EXCEEDED",
+        "affected_refs": [
+          "D1"
+        ],
+        "observed": {
+          "known_travel_minutes_upper": 255
+        },
+        "limit": {
+          "max_daily_travel_minutes": 240
+        },
+        "message": "Các chặng đã có dữ liệu của ngày 1 vượt giới hạn di chuyển theo cận trên."
+      },
+      {
+        "code": "DAILY_TRAVEL_CAP_EXCEEDED",
+        "affected_refs": [
+          "D2"
+        ],
+        "observed": {
+          "known_travel_minutes_upper": 255
+        },
+        "limit": {
+          "max_daily_travel_minutes": 240
+        },
+        "message": "Các chặng đã có dữ liệu của ngày 2 vượt giới hạn di chuyển theo cận trên."
+      }
+    ]
+  },
+  "case_2_over_budget_2d2p": {
+    "description": "Tình huống 2: Giữ các khoản trên nhưng ngân sách 1.000.000đ. Báo vượt ngân sách, không tự ý bỏ khoản ăn/ở bắt buộc.",
+    "request_summary": {
+      "origin": "Hà Nội",
+      "destination": "Ninh Bình",
+      "days": 2,
+      "travelers": 2,
+      "budget_vnd": 1000000,
+      "trip_type": "round_trip"
+    },
+    "budget": {
+      "items": [
+        {
+          "cost_id": "C-OUT",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L1"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-RETURN",
+          "category": "transport",
+          "basis_refs": [
+            "D2-L4"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-LOCAL",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L2",
+            "D1-L3",
+            "D1-L4",
+            "D2-L1",
+            "D2-L2",
+            "D2-L3"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-LOCAL-MOTORBIKE"
+          ]
+        },
+        {
+          "cost_id": "C-STAY",
+          "category": "stay",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "room_night",
+          "unit_price_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "amount_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-STAY"
+          ]
+        },
+        {
+          "cost_id": "C-FOOD",
+          "category": "food",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 12.0,
+          "unit": "person_meal",
+          "unit_price_range_vnd": {
+            "lower": 80000,
+            "upper": 80000
+          },
+          "amount_range_vnd": {
+            "lower": 960000,
+            "upper": 960000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-FOOD"
+          ]
+        },
+        {
+          "cost_id": "C-ACTIVITY",
+          "category": "activity",
+          "basis_refs": [
+            "D1-S3",
+            "D2-S2"
+          ],
+          "required": true,
+          "quantity": 4.0,
+          "unit": "person_visit",
+          "unit_price_range_vnd": {
+            "lower": 100000,
+            "upper": 100000
+          },
+          "amount_range_vnd": {
+            "lower": 400000,
+            "upper": 400000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-ACTIVITY"
+          ]
+        },
+        {
+          "cost_id": "C-OTHER",
+          "category": "other",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 0.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "not_applicable",
+          "source_ids": [],
+          "assumption_ids": [
+            "A-NO-OTHER"
+          ]
+        }
+      ],
+      "quantity_basis": {
+        "room_count": 1,
+        "nights": 1,
+        "person_meals": 12
+      },
+      "manifest_complete": true,
+      "missing_cost_ids": [],
+      "known_subtotal_range_vnd": {
+        "lower": 2460000,
+        "upper": 2460000
+      },
+      "total_range_vnd": {
+        "lower": 2460000,
+        "upper": 2460000
+      },
+      "within_budget": false
+    },
+    "feasibility": "infeasible",
+    "violations": [
+      {
+        "code": "DAILY_TRAVEL_CAP_EXCEEDED",
+        "affected_refs": [
+          "D1"
+        ],
+        "observed": {
+          "known_travel_minutes_upper": 255
+        },
+        "limit": {
+          "max_daily_travel_minutes": 240
+        },
+        "message": "Các chặng đã có dữ liệu của ngày 1 vượt giới hạn di chuyển theo cận trên."
+      },
+      {
+        "code": "DAILY_TRAVEL_CAP_EXCEEDED",
+        "affected_refs": [
+          "D2"
+        ],
+        "observed": {
+          "known_travel_minutes_upper": 255
+        },
+        "limit": {
+          "max_daily_travel_minutes": 240
+        },
+        "message": "Các chặng đã có dữ liệu của ngày 2 vượt giới hạn di chuyển theo cận trên."
+      },
+      {
+        "code": "BUDGET_EXCEEDED",
+        "affected_refs": [
+          "budget"
+        ],
+        "observed": {
+          "total_upper_vnd": 2460000
+        },
+        "limit": {
+          "budget_vnd": 1000000
+        },
+        "message": "Dự toán không đạt ngân sách theo cận trên."
+      }
+    ]
+  },
+  "case_3_missing_stay_price_2d2p": {
+    "description": "Tình huống 3: Bỏ thông tin giá nghỉ. Phần đã biết là 1.960.000đ, tổng chưa xác định, không tự gán giá nghỉ bằng 0đ.",
+    "request_summary": {
+      "origin": "Hà Nội",
+      "destination": "Ninh Bình",
+      "days": 2,
+      "travelers": 2,
+      "budget_vnd": 3000000,
+      "trip_type": "round_trip"
+    },
+    "budget": {
+      "items": [
+        {
+          "cost_id": "C-OUT",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L1"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-RETURN",
+          "category": "transport",
+          "basis_refs": [
+            "D2-L4"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-LOCAL",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L2",
+            "D1-L3",
+            "D1-L4",
+            "D2-L1",
+            "D2-L2",
+            "D2-L3"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-LOCAL-MOTORBIKE"
+          ]
+        },
+        {
+          "cost_id": "C-STAY",
+          "category": "stay",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "room_night",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": null,
+          "evidence_level": "unavailable",
+          "source_ids": [],
+          "assumption_ids": []
+        },
+        {
+          "cost_id": "C-FOOD",
+          "category": "food",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 12.0,
+          "unit": "person_meal",
+          "unit_price_range_vnd": {
+            "lower": 80000,
+            "upper": 80000
+          },
+          "amount_range_vnd": {
+            "lower": 960000,
+            "upper": 960000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-FOOD"
+          ]
+        },
+        {
+          "cost_id": "C-ACTIVITY",
+          "category": "activity",
+          "basis_refs": [
+            "D1-S3",
+            "D2-S2"
+          ],
+          "required": true,
+          "quantity": 4.0,
+          "unit": "person_visit",
+          "unit_price_range_vnd": {
+            "lower": 100000,
+            "upper": 100000
+          },
+          "amount_range_vnd": {
+            "lower": 400000,
+            "upper": 400000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-ACTIVITY"
+          ]
+        },
+        {
+          "cost_id": "C-OTHER",
+          "category": "other",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 0.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "not_applicable",
+          "source_ids": [],
+          "assumption_ids": [
+            "A-NO-OTHER"
+          ]
+        }
+      ],
+      "quantity_basis": {
+        "room_count": 1,
+        "nights": 1,
+        "person_meals": 12
+      },
+      "manifest_complete": false,
+      "missing_cost_ids": [
+        "C-STAY"
+      ],
+      "known_subtotal_range_vnd": {
+        "lower": 1960000,
+        "upper": 1960000
+      },
+      "total_range_vnd": null,
+      "within_budget": null
+    },
+    "feasibility": "infeasible",
+    "warnings": [
+      {
+        "code": "FIXTURE_DATA",
+        "message": "Kết quả dùng dữ liệu mẫu tự dựng để phát triển; không phải tra cứu trực tiếp.",
+        "affected_refs": []
+      },
+      {
+        "code": "DRAFT_PLANNER",
+        "message": "Lịch trình là kết quả tạm do API dựng để ghép thử; chưa qua luồng Coordinator/validator của nhóm.",
+        "affected_refs": []
+      },
+      {
+        "code": "PRICE_DATA_UNAVAILABLE",
+        "message": "Chưa có dữ liệu giá cho một số khoản; chưa kết luận tổng chi phí.",
+        "affected_refs": [
+          "C-STAY"
+        ]
+      }
+    ]
+  }
+}

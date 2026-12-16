@@ -287,6 +287,7 @@ const handleRemove = () => {
         </button>
 
         <button
+          v-if="!plannerStore.isReadOnly"
           type="button"
           class="p-2.5 rounded-2xl bg-white hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 transition shadow-2xs"
           title="Xóa địa điểm khỏi lịch trình"

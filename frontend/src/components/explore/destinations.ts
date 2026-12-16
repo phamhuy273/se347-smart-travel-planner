@@ -1,0 +1,42 @@
+export const destinations = [
+  {
+    name: 'Đà Nẵng',
+    coordinates: [108.22, 16.06] as [number, number],
+    image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=600&q=80',
+    rating: 4.8,
+    reviews: '320+ lượt khám phá',
+    tags: ['Biển đẹp', 'Ẩm thực', 'Check-in'],
+  },
+  {
+    name: 'Phú Quốc',
+    coordinates: [103.96, 10.22] as [number, number],
+    image: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80',
+    rating: 4.9,
+    reviews: '450+ lượt khám phá',
+    tags: ['Biển xanh', 'Resort', 'Lặn biển'],
+  },
+  {
+    name: 'Đà Lạt',
+    coordinates: [108.44, 11.94] as [number, number],
+    image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80',
+    rating: 4.7,
+    reviews: '360+ lượt khám phá',
+    tags: ['Thơ mộng', 'Thiên nhiên', 'Ẩm thực'],
+  },
+  {
+    name: 'Hội An',
+    coordinates: [108.33, 15.88] as [number, number],
+    image: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?auto=format&fit=crop&w=600&q=80',
+    rating: 4.8,
+    reviews: '410+ lượt khám phá',
+    tags: ['Cổ kính', 'Ẩm thực', 'Văn hóa'],
+  },
+  {
+    name: 'Hạ Long',
+    coordinates: [107.08, 20.95] as [number, number],
+    image: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=80',
+    rating: 4.9,
+    reviews: '520+ lượt khám phá',
+    tags: ['Kỳ quan', 'Du thuyền', 'Check-in'],
+  },
+];

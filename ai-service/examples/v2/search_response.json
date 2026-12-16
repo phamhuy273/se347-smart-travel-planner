@@ -1,0 +1,30 @@
+{
+  "data_mode": "fixture",
+  "places": [
+    {
+      "place_id": "FX-NB",
+      "name": "Ninh Bình",
+      "province": "Ninh Bình",
+      "country_code": "VN",
+      "coordinates": [
+        105.975,
+        20.2539
+      ],
+      "source_ids": [
+        "S-FX-GEO"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S-FX-GEO",
+      "provider": "dev-fixture",
+      "kind": "geocoding",
+      "url": null,
+      "retrieved_at": "2026-10-29T05:03:04.918404Z",
+      "source_updated_at": null,
+      "attribution": "Địa danh và tọa độ xấp xỉ tự dựng để phát triển; không phải geocode trực tiếp.",
+      "provenance_mode": "snapshot"
+    }
+  ]
+}

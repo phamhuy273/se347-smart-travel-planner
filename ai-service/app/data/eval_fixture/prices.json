@@ -1,0 +1,174 @@
+{
+  "_note": "Bảng giá snapshot khóa cứng cho 12 ca đánh giá v1 (SCRUM-30). Khớp công thức tính tay trong docs/evaluation/cases-v1.md.",
+  "intercity": [
+    {
+      "from": "EV-HC",
+      "to": "EV-ST",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Chi phí di chuyển ô tô Hải Châu – Sơn Trà ước tính 100.000đ/chiều."
+    },
+    {
+      "from": "EV-HN",
+      "to": "EV-NB",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 300000, "upper": 300000},
+      "assumption": "Chi phí ô tô liên tỉnh Hà Nội – Ninh Bình ước tính 300.000đ/chiều."
+    },
+    {
+      "from": "EV-HCM",
+      "to": "EV-CT",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Chi phí ô tô liên tỉnh TP.HCM – Cần Thơ ước tính 500.000đ/chiều."
+    }
+  ],
+  "local": {
+    "EV-ST": {
+      "car": {
+        "unit": "group_trip",
+        "quantity": 0,
+        "unit_price_vnd": null,
+        "amount_range_vnd": {"lower": 0, "upper": 0},
+        "evidence_level": "not_applicable",
+        "assumption": "Di chuyển nội vùng Sơn Trà đã gộp trong gói xe nội tỉnh Hải Châu – Sơn Trà."
+      }
+    },
+    "EV-CT": {
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 30000, "upper": 30000},
+        "assumption": "Chi phí ô tô nội vùng Cần Thơ ước tính 30.000đ/chặng."
+      }
+    },
+    "EV-BT": {
+      "car": {
+        "unit": "group_trip",
+        "unit_price_vnd": {"lower": 200000, "upper": 200000},
+        "assumption": "Chi phí thuê xe di chuyển nội huyện Ba Tơ ước tính 200.000đ/chuyến."
+      }
+    }
+  },
+  "stay": {
+    "EV-NB": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Khách sạn tiêu chuẩn Ninh Bình ước tính 500.000đ/phòng/đêm."
+    },
+    "EV-CT": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 800000, "upper": 800000},
+      "assumption": "Khách sạn tiêu chuẩn Cần Thơ ước tính 800.000đ/phòng/đêm."
+    },
+    "EV-ST": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Khách sạn tiêu chuẩn Sơn Trà ước tính 500.000đ/phòng/đêm."
+    },
+    "EV-BT": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Nhà nghỉ tiêu chuẩn Ba Tơ ước tính 500.000đ/phòng/đêm."
+    }
+  },
+  "food": {
+    "EV-ST": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống Đà Nẵng ước tính 80.000đ/người/bữa."
+    },
+    "EV-NB": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống Ninh Bình ước tính 80.000đ/người/bữa."
+    },
+    "EV-CT": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Định mức ăn uống Cần Thơ ước tính 100.000đ/người/bữa."
+    },
+    "EV-BT": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống Ba Tơ ước tính 80.000đ/người/bữa."
+    },
+    "default": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống mặc định 80.000đ/người/bữa."
+    }
+  },
+  "activity": {
+    "C01-N1": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Khu bảo tồn thiên nhiên Sơn Trà miễn phí vé vào cổng theo dữ liệu snapshot."
+    },
+    "C01-C1": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Không gian văn hóa ven biển Sơn Trà miễn phí vé vào cổng theo snapshot."
+    },
+    "C12-N1": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Điểm sinh thái Ba Tơ miễn phí vé vào cổng theo snapshot."
+    },
+    "C02-NB-P1": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan Tràng An theo bảng giá snapshot 100.000đ/người."
+    },
+    "C02-NB-P2": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan Cố đô Hoa Lư theo bảng giá snapshot 100.000đ/người."
+    },
+    "C03-CT-P1": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan có thu phí Cần Thơ 100.000đ/người."
+    },
+    "C03-CT-P2": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Chi phí trải nghiệm chợ nổi Cần Thơ 100.000đ/người."
+    },
+    "C03-CT-P3": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Điểm tham quan mở cửa tự do tại Cần Thơ (0đ có căn cứ)."
+    },
+    "C03-CT-P4": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Không gian phố đi bộ miễn phí vé vào cổng (0đ có căn cứ)."
+    },
+    "C03-CT-P5": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Làng nghề cộng đồng miễn phí tham quan (0đ có căn cứ)."
+    },
+    "default": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan mặc định theo snapshot 100.000đ/người."
+    }
+  },
+  "other": {
+    "default": {
+      "unit": "group_trip",
+      "quantity": 0,
+      "unit_price_vnd": null,
+      "amount_range_vnd": {"lower": 0, "upper": 0},
+      "evidence_level": "not_applicable",
+      "assumption": "Snapshot benchmark xác nhận không phát sinh phụ phí khác."
+    }
+  }
+}

@@ -27,6 +27,9 @@ export const useAuthStore = defineStore('auth', () => {
   const displayName = computed(
     () => user.value?.full_name || user.value?.fullName || user.value?.email?.split('@')[0] || 'Người dùng',
   );
+  const initials = computed(() =>
+    displayName.value.trim().split(/\s+/).slice(-2).map((word) => word.charAt(0)).join('').toUpperCase(),
+  );
 
   function setAuth(accessToken: string, userInfo: UserInfo) {
     token.value = accessToken;
@@ -68,6 +71,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     isLoggedIn,
     displayName,
+    initials,
     setAuth,
     fetchProfile,
     logout,

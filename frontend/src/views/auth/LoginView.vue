@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TripLogo from '@/components/common/TripLogo.vue';
 import { ref, reactive, onMounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { Mail, Lock, Eye, EyeOff, Home, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-vue-next';
@@ -10,6 +11,17 @@ import { useAuthStore } from '@/stores/auth.store';
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+
+const returnToRequestedPage = () => {
+  const target = route.query.redirect;
+  const isProtectedRoute = typeof target === 'string'
+    && target.startsWith('/')
+    && !target.startsWith('//')
+    && !target.includes('\\')
+    && router.resolve(target).matched.some((record) => record.meta.requiresAuth);
+
+  return router.replace(isProtectedRoute ? target : '/dashboard');
+};
 
 const showPassword = ref(false);
 const isLoading = ref(false);
@@ -62,7 +74,7 @@ const handleLogin = async () => {
 
     const authData = response.data || response;
     authStore.setAuth(authData.accessToken, authData.user);
-    router.push('/dashboard');
+    await returnToRequestedPage();
   } catch (err: any) {
     errorMessage.value =
       err?.response?.data?.message ||
@@ -89,7 +101,7 @@ const finishGoogleAuth = async (credential: string, email?: string, full_name?: 
 
     const authData = response.data || response;
     authStore.setAuth(authData.accessToken, authData.user);
-    router.push('/dashboard');
+    await returnToRequestedPage();
   } catch (err: any) {
     errorMessage.value =
       err?.response?.data?.message ||
@@ -172,9 +184,7 @@ const handleGoogleLogin = async () => {
       >
         <!-- Logo -->
         <router-link to="/" class="flex items-center gap-1 group">
-          <span class="text-2xl font-black tracking-tight text-slate-800 group-hover:text-brand-orange transition">
-            Trip<span class="text-brand-blue">Planner</span>
-          </span>
+          <TripLogo />
         </router-link>
 
         <!-- Back to Home Button -->
@@ -254,7 +264,7 @@ const handleGoogleLogin = async () => {
             v-if="!isGoogleLoaded"
             type="button"
             :disabled="isLoading"
-            class="w-full py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/80 transition text-xs font-semibold text-slate-700 flex items-center justify-center gap-2.5 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-70"
+            class="w-full min-h-11 py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/80 transition text-[13px] font-semibold text-slate-700 flex items-center justify-center gap-2.5 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-70"
             @click="handleGoogleLogin"
           >
             <svg class="w-4 h-4" viewBox="0 0 24 24">
@@ -302,7 +312,7 @@ const handleGoogleLogin = async () => {
                   type="email"
                   placeholder="Nhập email của bạn"
                   autocomplete="email"
-                  class="w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                  class="w-full pl-10 pr-3.5 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                   :class="errors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                 />
               </div>
@@ -331,7 +341,7 @@ const handleGoogleLogin = async () => {
                   :type="showPassword ? 'text' : 'password'"
                   placeholder="Nhập mật khẩu"
                   autocomplete="current-password"
-                  class="w-full pl-10 pr-10 py-2.5 text-xs rounded-xl border transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
+                  class="w-full pl-10 pr-10 form-control transition focus:outline-none focus:ring-2 placeholder:text-slate-400"
                   :class="errors.password ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                 />
                 <button
@@ -353,7 +363,7 @@ const handleGoogleLogin = async () => {
             <button
               type="submit"
               :disabled="isLoading"
-              class="w-full mt-5 py-3 px-6 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white text-xs font-bold shadow-lg shadow-orange-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              class="auth-action mt-5 from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] shadow-orange-500/25"
             >
               <svg
                 v-if="isLoading"
@@ -386,7 +396,7 @@ const handleGoogleLogin = async () => {
 
     <!-- 3. FOOTER COPYRIGHT / PADDING -->
     <footer class="relative z-10 w-full text-center py-4 text-[11px] text-slate-600/80">
-      © 2026 TripPlanner (Wanderflow). All rights reserved.
+      © 2026 TripPlanner
     </footer>
   </div>
 </template>

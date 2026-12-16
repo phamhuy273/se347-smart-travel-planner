@@ -23,6 +23,7 @@ describe('PlacesService - Unit Tests', () => {
         findMany: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
         delete: vi.fn(),
       },
       $transaction: vi.fn(async (cb) => cb(prismaMock)),
@@ -136,6 +137,23 @@ describe('PlacesService - Unit Tests', () => {
       expect(result.deleted).toBe(true);
       expect(prismaMock.placeItem.delete).toHaveBeenCalledWith({
         where: { id: mockPlaceId },
+      });
+    });
+
+    it('batchReorderDayPlaces: Cập nhật order_index theo thứ tự tối ưu', async () => {
+      prismaMock.tripDay.findFirst.mockResolvedValue({ id: 'day-1' });
+      prismaMock.placeItem.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.batchReorderDayPlaces(mockTripId, 'day-1', ['p2', 'p1', 'p3']);
+
+      expect(result).toEqual({ day_id: 'day-1', updated_count: 3 });
+      expect(prismaMock.placeItem.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { id: 'p2', trip_id: mockTripId, trip_day_id: 'day-1' },
+        data: { order_index: 1000 },
+      });
+      expect(prismaMock.placeItem.updateMany).toHaveBeenNthCalledWith(3, {
+        where: { id: 'p3', trip_id: mockTripId, trip_day_id: 'day-1' },
+        data: { order_index: 3000 },
       });
     });
   });

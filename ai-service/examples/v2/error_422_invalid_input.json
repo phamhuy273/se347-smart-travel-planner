@@ -1,0 +1,24 @@
+{
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "Dữ liệu yêu cầu không hợp lệ. Hãy kiểm tra các trường được liệt kê.",
+    "retryable": false,
+    "details": {
+      "fields": [
+        "body.days",
+        "body.budget_vnd"
+      ],
+      "field_errors": [
+        {
+          "field": "days",
+          "message": "Số ngày phải là số nguyên từ 1 đến 5."
+        },
+        {
+          "field": "budget_vnd",
+          "message": "Ngân sách phải là số nguyên VND lớn hơn 0."
+        }
+      ]
+    }
+  },
+  "request_id": "ae2059f1-3daf-46d2-8b3d-2efc0feb58f4"
+}

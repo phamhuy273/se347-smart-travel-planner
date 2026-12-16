@@ -18,6 +18,8 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { MailService } from './mail.service';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 @Injectable()
 export class AuthService {
@@ -264,27 +266,40 @@ export class AuthService {
     let googleId = `google_${Date.now()}`;
 
     // 1. Kiểm tra nếu là Google ID Token thật (JWT gồm 3 phần phân cách bởi dấu chấm)
-    const isRealGoogleToken = dto.credential && dto.credential.split('.').length === 3 && !dto.credential.startsWith('mock:');
+    const isRealGoogleToken =
+      Boolean(dto.credential) &&
+      dto.credential.split('.').length === 3 &&
+      !dto.credential.startsWith('mock:');
 
     if (isRealGoogleToken) {
+      let response: globalThis.Response;
       try {
-        const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${dto.credential}`);
-        if (!response.ok) {
-          throw new UnauthorizedException('Mã xác thực Google không hợp lệ hoặc đã hết hạn');
-        }
-        const data: any = await response.json();
-        email = data.email?.toLowerCase().trim();
-        fullName = data.name || fullName;
-        avatarUrl = data.picture || avatarUrl;
-        googleId = data.sub;
+        response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${dto.credential}`);
       } catch (err: any) {
-        if (err instanceof UnauthorizedException) throw err;
-        this.logger.warn(`Google token validation network error, falling back to provided details: ${err.message}`);
+        this.logger.warn(`Google token validation network error: ${err?.message}`);
+        throw new UnauthorizedException('Không thể xác thực mã Google. Vui lòng thử lại sau.');
       }
-    } else if (dto.credential.startsWith('mock:')) {
-      // Dev mode mock login
+      if (!response.ok) {
+        throw new UnauthorizedException('Mã xác thực Google không hợp lệ hoặc đã hết hạn');
+      }
+      const data: any = await response.json();
+      email = data.email?.toLowerCase().trim();
+      fullName = data.name || fullName;
+      avatarUrl = data.picture || avatarUrl;
+      googleId = data.sub;
+    } else if (dto.credential?.startsWith('mock:')) {
+      const allowMockGoogleAuth =
+        process.env.ALLOW_MOCK_GOOGLE_AUTH === 'true' ||
+        process.env.VITEST === 'true' ||
+        process.env.NODE_ENV === 'test';
+      if (!allowMockGoogleAuth) {
+        throw new UnauthorizedException('Đăng nhập Google giả lập đã bị vô hiệu hóa.');
+      }
+      // Test / explicit mock mode
       email = email || `${dto.credential.replace('mock:', '')}@gmail.com`;
       googleId = `mock_gid_${email}`;
+    } else {
+      throw new UnauthorizedException('Mã xác thực Google không hợp lệ');
     }
 
     if (!email) {
@@ -481,7 +496,7 @@ export class AuthService {
     // Hash mật khẩu mới
     const password_hash = await bcrypt.hash(dto.new_password, 10);
 
-    // Cập nhật mật khẩu và xoá token OTP
+    // Cập nhật mật khẩu, xoá token OTP và thu hồi toàn bộ refresh token cũ
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
@@ -491,9 +506,83 @@ export class AuthService {
       },
     });
 
+    await this.prisma.refreshToken.updateMany({
+      where: { user_id: user.id, is_revoked: false },
+      data: { is_revoked: true },
+    });
+
     return {
       message: 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập với mật khẩu mới.',
     };
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const data: Record<string, string | null> = {};
+    if (dto.full_name !== undefined) {
+      const trimmed = dto.full_name.trim();
+      if (!trimmed) {
+        throw new BadRequestException('Họ tên không được để trống');
+      }
+      data.full_name = trimmed;
+    }
+    if (dto.bio !== undefined) data.bio = dto.bio.trim() || null;
+    if (dto.phone_number !== undefined) data.phone_number = dto.phone_number.trim() || null;
+    if (dto.avatar_url !== undefined) data.avatar_url = dto.avatar_url.trim() || null;
+
+    const updatedUser = await this.prisma.user.update({
+      where: { id: userId },
+      data,
+      select: {
+        id: true,
+        email: true,
+        full_name: true,
+        avatar_url: true,
+        bio: true,
+        phone_number: true,
+        is_verified: true,
+        created_at: true,
+        updated_at: true,
+      },
+    });
+
+    return updatedUser;
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, password_hash: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy thông tin người dùng');
+    }
+
+    if (!user.password_hash) {
+      throw new BadRequestException(
+        'Tài khoản đăng nhập bằng Google chưa có mật khẩu. Vui lòng dùng tính năng Quên mật khẩu để tạo mật khẩu mới.',
+      );
+    }
+
+    const isMatch = await bcrypt.compare(dto.current_password, user.password_hash);
+    if (!isMatch) {
+      throw new UnauthorizedException('Mật khẩu hiện tại không chính xác');
+    }
+
+    const password_hash = await bcrypt.hash(dto.new_password, 10);
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { password_hash },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { user_id: user.id, is_revoked: false },
+        data: { is_revoked: true },
+      }),
+    ]);
+
+    return { message: 'Đổi mật khẩu thành công! Vui lòng sử dụng mật khẩu mới cho các lần đăng nhập sau.' };
   }
 
   async getMe(userId: string) {

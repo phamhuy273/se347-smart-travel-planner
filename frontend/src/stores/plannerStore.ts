@@ -2,6 +2,11 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { TripDay, PlaceItem } from '@/types/planner.type';
 import { placeService } from '@/services/place.service';
+import { addTripDay } from '@/services/trip.service';
+import { optimizePlaceOrder } from '@/utils/routeOptimizer';
+
+export type PlannerRole = 'OWNER' | 'EDITOR' | 'VIEWER';
+export type TripVisibility = 'PRIVATE' | 'UNLISTED' | 'PUBLIC';
 
 // Mock initial data for demo-trip-1 only
 const DEMO_DAYS: TripDay[] = [
@@ -152,25 +157,69 @@ const DEMO_UNASSIGNED: PlaceItem[] = [
   },
 ];
 
+const extractErrorMessage = (err: unknown, fallback: string): string => {
+  const e = err as any;
+  if (Array.isArray(e?.message) && e.message.length > 0) return String(e.message[0]);
+  if (typeof e?.message === 'string' && e.message.trim()) return e.message;
+  return fallback;
+};
+
 export const usePlannerStore = defineStore('planner', () => {
   const tripId = ref<string>('');
   const tripTitle = ref<string>('');
   const tripDestination = ref<string>('');
+  const tripDescription = ref<string>('');
+  const tripCoverImage = ref<string>('');
+  const tripStartDate = ref<string>('');
+  const tripEndDate = ref<string>('');
+  const visibility = ref<TripVisibility>('PRIVATE');
+  const myRole = ref<PlannerRole>('OWNER');
+  const lastError = ref<string>('');
+  const lastLocalMutationAt = ref<number>(0);
   const destinationCoordinates = ref<{ lat: number; lng: number } | null>(null);
+
+  const markLocalMutation = () => {
+    lastLocalMutationAt.value = Date.now();
+  };
   const activePlaceId = ref<string | null>(null);
   const selectedDayNumber = ref<number | null>(1); // Default to Day 1
+
+  const isReadOnly = computed(() => myRole.value === 'VIEWER');
+  const isOwner = computed(() => myRole.value === 'OWNER');
 
   // Real initial days & places default to empty array (clean state)
   const days = ref<TripDay[]>([]);
   const unassignedPlaces = ref<PlaceItem[]>([]);
+
+  const clearError = () => {
+    lastError.value = '';
+  };
 
   // Function to initialize trip from API data
   const initTrip = (tripData: any, itineraryData?: any) => {
     tripId.value = tripData.id || '';
     tripTitle.value = tripData.title || '';
     tripDestination.value = tripData.destination || '';
+    tripDescription.value = tripData.description || '';
+    tripCoverImage.value = tripData.cover_image_url || '';
+    tripStartDate.value = tripData.start_date || '';
+    tripEndDate.value = tripData.end_date || '';
+    visibility.value = tripData.visibility || 'PRIVATE';
+    if (tripData.my_role === 'OWNER' || tripData.my_role === 'EDITOR' || tripData.my_role === 'VIEWER') {
+      myRole.value = tripData.my_role;
+    } else if (tripData.my_role === null) {
+      myRole.value = 'VIEWER';
+    } else {
+      myRole.value = 'OWNER';
+    }
+    lastError.value = '';
     activePlaceId.value = null;
-    selectedDayNumber.value = 1;
+    if (
+      selectedDayNumber.value === null ||
+      !((itineraryData?.days || tripData.days || []).some((d: any) => (d.day_number ?? d.dayNumber) === selectedDayNumber.value))
+    ) {
+      selectedDayNumber.value = 1;
+    }
 
     // Use itineraryData if available, otherwise fallback to tripData.days
     const rawDays = itineraryData?.days || tripData.days || [];
@@ -230,6 +279,13 @@ export const usePlannerStore = defineStore('planner', () => {
     tripId.value = 'demo-trip-1';
     tripTitle.value = 'Khám Phá Đà Nẵng - Hội An 4 Ngày 3 Đêm';
     tripDestination.value = 'Đà Nẵng';
+    tripDescription.value = '';
+    tripCoverImage.value = '';
+    tripStartDate.value = '2026-10-10';
+    tripEndDate.value = '2026-10-12';
+    visibility.value = 'PUBLIC';
+    myRole.value = 'OWNER';
+    lastError.value = '';
     days.value = JSON.parse(JSON.stringify(DEMO_DAYS));
     unassignedPlaces.value = JSON.parse(JSON.stringify(DEMO_UNASSIGNED));
     selectedDayNumber.value = 1;
@@ -278,7 +334,50 @@ export const usePlannerStore = defineStore('planner', () => {
     activePlaceId.value = id;
   };
 
+  const addDay = async () => {
+    if (isReadOnly.value) return;
+    lastError.value = '';
+
+    if (!tripId.value || tripId.value === 'demo-trip-1') {
+      const nextDayNum = days.value.length + 1;
+      days.value.push({
+        id: `day-${nextDayNum}-${Date.now()}`,
+        tripId: tripId.value || 'demo-trip-1',
+        dayNumber: nextDayNum,
+        date: new Date().toISOString().slice(0, 10),
+        places: [],
+      });
+      return;
+    }
+
+    try {
+      markLocalMutation();
+      const res: any = await addTripDay(tripId.value);
+      const created = res?.data || res;
+      const dateStr =
+        typeof created.date === 'string'
+          ? created.date.slice(0, 10)
+          : new Date(created.date).toISOString().slice(0, 10);
+
+      days.value.push({
+        id: created.id,
+        tripId: created.trip_id || tripId.value,
+        dayNumber: created.day_number,
+        date: dateStr,
+        places: [],
+      });
+      tripEndDate.value = dateStr;
+    } catch (err) {
+      lastError.value = extractErrorMessage(err, 'Không thể thêm ngày mới vào lịch trình.');
+    }
+  };
+
   const addPlaceToDay = async (placeData: Omit<PlaceItem, 'id' | 'tripId' | 'orderIndex'>, dayId: string | null) => {
+    if (isReadOnly.value) return;
+    lastError.value = '';
+
+    const prevDaysSnapshot = JSON.stringify(days.value);
+    const prevUnassignedSnapshot = JSON.stringify(unassignedPlaces.value);
     const newId = `place-${Date.now()}`;
 
     if (dayId === null) {
@@ -314,31 +413,46 @@ export const usePlannerStore = defineStore('planner', () => {
       }
     }
 
-    // Call API in background
+    // Call API in background with rollback on error
     if (tripId.value && tripId.value !== 'demo-trip-1') {
       try {
+        markLocalMutation();
         const created = await placeService.addPlace(tripId.value, {
           ...placeData,
           tripDayId: dayId,
         });
         if (created?.id) {
-          // Update temp id with real backend id
           if (dayId === null) {
             const item = unassignedPlaces.value.find((p) => p.id === newId);
-            if (item) item.id = created.id;
+            if (item) {
+              item.id = created.id;
+              item.orderIndex = Number((created as any).order_index ?? item.orderIndex);
+            }
           } else {
             const targetDay = days.value.find((d) => d.id === dayId);
             const item = targetDay?.places.find((p) => p.id === newId);
-            if (item) item.id = created.id;
+            if (item) {
+              item.id = created.id;
+              item.orderIndex = Number((created as any).order_index ?? item.orderIndex);
+            }
           }
         }
-      } catch {
-        // Fallback optimistic
+      } catch (err) {
+        days.value = JSON.parse(prevDaysSnapshot);
+        unassignedPlaces.value = JSON.parse(prevUnassignedSnapshot);
+        lastError.value = extractErrorMessage(err, 'Không thể lưu địa điểm mới xuống máy chủ. Đã hoàn tác.');
       }
     }
   };
 
   const removePlace = async (id: string) => {
+    if (isReadOnly.value) return;
+    lastError.value = '';
+
+    const prevDaysSnapshot = JSON.stringify(days.value);
+    const prevUnassignedSnapshot = JSON.stringify(unassignedPlaces.value);
+    const prevActive = activePlaceId.value;
+
     days.value.forEach((day) => {
       day.places = day.places.filter((p) => p.id !== id);
     });
@@ -346,16 +460,27 @@ export const usePlannerStore = defineStore('planner', () => {
     if (activePlaceId.value === id) {
       activePlaceId.value = null;
     }
+
     if (tripId.value && tripId.value !== 'demo-trip-1' && !id.startsWith('place-')) {
       try {
+        markLocalMutation();
         await placeService.deletePlace(id);
-      } catch {
-        // Fallback
+      } catch (err) {
+        days.value = JSON.parse(prevDaysSnapshot);
+        unassignedPlaces.value = JSON.parse(prevUnassignedSnapshot);
+        activePlaceId.value = prevActive;
+        lastError.value = extractErrorMessage(err, 'Không thể xóa địa điểm. Đã hoàn tác thay đổi.');
       }
     }
   };
 
   const updatePlace = async (placeId: string, updates: Partial<PlaceItem>) => {
+    if (isReadOnly.value) return;
+    lastError.value = '';
+
+    const prevDaysSnapshot = JSON.stringify(days.value);
+    const prevUnassignedSnapshot = JSON.stringify(unassignedPlaces.value);
+
     for (const day of days.value) {
       const item = day.places.find((p) => p.id === placeId);
       if (item) {
@@ -370,9 +495,12 @@ export const usePlannerStore = defineStore('planner', () => {
 
     if (tripId.value && tripId.value !== 'demo-trip-1' && !placeId.startsWith('place-')) {
       try {
+        markLocalMutation();
         await placeService.updatePlace(placeId, updates);
-      } catch {
-        // Fallback
+      } catch (err) {
+        days.value = JSON.parse(prevDaysSnapshot);
+        unassignedPlaces.value = JSON.parse(prevUnassignedSnapshot);
+        lastError.value = extractErrorMessage(err, 'Không thể cập nhật địa điểm. Đã hoàn tác thay đổi.');
       }
     }
   };
@@ -382,26 +510,38 @@ export const usePlannerStore = defineStore('planner', () => {
     item: PlaceItem,
     targetDayId: string | null,
     prevOrder: number | null,
-    nextOrder: number | null
+    nextOrder: number | null,
   ) => {
+    if (isReadOnly.value) return;
+    lastError.value = '';
+
     // 1. Optimistic UI update
     const newOrderIndex = calculateFractionalIndex(
       prevOrder !== null ? prevOrder : undefined,
-      nextOrder !== null ? nextOrder : undefined
+      nextOrder !== null ? nextOrder : undefined,
     );
     item.orderIndex = newOrderIndex;
     item.tripDayId = targetDayId;
 
-    // 2. Call backend in background
+    // 2. Call backend in background, rollback by resyncing itinerary on error
     if (tripId.value && tripId.value !== 'demo-trip-1' && !item.id.startsWith('place-')) {
       try {
+        markLocalMutation();
         await placeService.reorderPlace(item.id, {
           target_day_id: targetDayId,
           prev_order_index: prevOrder,
           next_order_index: nextOrder,
         });
-      } catch {
-        // Fallback
+      } catch (err) {
+        lastError.value = extractErrorMessage(err, 'Không thể lưu thứ tự mới. Đang đồng bộ lại dữ liệu...');
+        try {
+          const fresh = await placeService.getTripItinerary(tripId.value);
+          if (fresh?.trip) {
+            initTrip({ ...fresh.trip, my_role: myRole.value }, fresh);
+          }
+        } catch {
+          // keep lastError visible
+        }
       }
     }
   };
@@ -432,10 +572,71 @@ export const usePlannerStore = defineStore('planner', () => {
     selectedDayNumber.value = dayNum;
   };
 
+  const optimizeDayRoute = async (dayId: string) => {
+    if (isReadOnly.value) return { beforeKm: 0, afterKm: 0, savedKm: 0, changed: false };
+    const day = days.value.find((d) => d.id === dayId);
+    if (!day || day.places.length < 3) {
+      return { beforeKm: 0, afterKm: 0, savedKm: 0, changed: false };
+    }
+
+    const result = optimizePlaceOrder(day.places);
+    if (!result.changed) {
+      return result;
+    }
+
+    const prevPlacesSnapshot = JSON.stringify(day.places);
+    day.places = result.orderedPlaces.map((p, idx) => ({
+      ...p,
+      orderIndex: (idx + 1) * 1000,
+    }));
+
+    if (tripId.value && tripId.value !== 'demo-trip-1' && !dayId.startsWith('day-')) {
+      try {
+        markLocalMutation();
+        await placeService.batchReorderDayPlaces(tripId.value, dayId, result.orderedIds);
+      } catch (err) {
+        day.places = JSON.parse(prevPlacesSnapshot);
+        lastError.value = extractErrorMessage(err, 'Không thể lưu thứ tự tối ưu xuống máy chủ. Đã hoàn tác.');
+        return { ...result, changed: false };
+      }
+    }
+
+    return result;
+  };
+
+  const moveUnassignedPlaceToDay = async (placeId: string, targetDayId: string) => {
+    if (isReadOnly.value) return false;
+    const idx = unassignedPlaces.value.findIndex((p) => p.id === placeId);
+    const targetDay = days.value.find((d) => d.id === targetDayId);
+    if (idx === -1 || !targetDay) return false;
+
+    const item = unassignedPlaces.value[idx];
+    const prevOrder = targetDay.places.length > 0
+      ? targetDay.places[targetDay.places.length - 1].orderIndex
+      : null;
+
+    unassignedPlaces.value.splice(idx, 1);
+    targetDay.places.push(item);
+
+    await reorderPlaceItem(item, targetDayId, prevOrder, null);
+    selectedDayNumber.value = targetDay.dayNumber;
+    return true;
+  };
+
   return {
     tripId,
     tripTitle,
     tripDestination,
+    tripDescription,
+    tripCoverImage,
+    tripStartDate,
+    tripEndDate,
+    visibility,
+    myRole,
+    isReadOnly,
+    isOwner,
+    lastError,
+    lastLocalMutationAt,
     destinationCoordinates,
     days,
     unassignedPlaces,
@@ -444,16 +645,21 @@ export const usePlannerStore = defineStore('planner', () => {
     allMapPlaces,
     selectedDetailPlace,
     isDetailDrawerOpen,
+    clearError,
+    markLocalMutation,
     initTrip,
     loadDemoData,
     setActivePlace,
     selectDay,
     openPlaceDetail,
     closePlaceDetail,
+    addDay,
     addPlaceToDay,
     updatePlace,
     removePlace,
     reorderPlaceItem,
+    optimizeDayRoute,
+    moveUnassignedPlaceToDay,
     calculateFractionalIndex,
   };
 });

@@ -1,0 +1,45 @@
+{
+  "_note": "POI tổng hợp (synthetic) để ghép thử luồng, không khẳng định địa điểm có thật hay giờ mở cửa. visit_minutes_range dạng {n,n} theo quy ước fixture của contract v1. Hội An cố ý không có POI để thử ca no_data.",
+  "pois_by_place": {
+    "FX-NB": [
+      {"poi_id": "FX-NB-P1", "name": "POI văn hóa mẫu 1 – Ninh Bình (fixture)", "coordinates": [105.902, 20.286], "categories": ["culture"], "visit_minutes": 90},
+      {"poi_id": "FX-NB-P2", "name": "POI thiên nhiên mẫu 2 – Ninh Bình (fixture)", "coordinates": [105.92, 20.25], "categories": ["nature", "adventure"], "visit_minutes": 120},
+      {"poi_id": "FX-NB-P3", "name": "POI ẩm thực mẫu 3 – Ninh Bình (fixture)", "coordinates": [105.975, 20.255], "categories": ["food"], "visit_minutes": 60},
+      {"poi_id": "FX-NB-P4", "name": "POI gia đình mẫu 4 – Ninh Bình (fixture)", "coordinates": [105.89, 20.22], "categories": ["family", "nature"], "visit_minutes": 90}
+    ],
+    "FX-HN": [
+      {"poi_id": "FX-HN-P1", "name": "POI văn hóa mẫu 1 – Hà Nội (fixture)", "coordinates": [105.836, 21.036], "categories": ["culture"], "visit_minutes": 90},
+      {"poi_id": "FX-HN-P2", "name": "POI ẩm thực mẫu 2 – Hà Nội (fixture)", "coordinates": [105.852, 21.033], "categories": ["food"], "visit_minutes": 60},
+      {"poi_id": "FX-HN-P3", "name": "POI thư giãn mẫu 3 – Hà Nội (fixture)", "coordinates": [105.823, 21.054], "categories": ["relaxation", "nature"], "visit_minutes": 60}
+    ],
+    "FX-DN": [
+      {"poi_id": "FX-DN-P1", "name": "POI thiên nhiên mẫu 1 – Đà Nẵng (fixture)", "coordinates": [108.25, 16.1], "categories": ["nature"], "visit_minutes": 120},
+      {"poi_id": "FX-DN-P2", "name": "POI văn hóa mẫu 2 – Đà Nẵng (fixture)", "coordinates": [108.223, 16.06], "categories": ["culture"], "visit_minutes": 60},
+      {"poi_id": "FX-DN-P3", "name": "POI ẩm thực mẫu 3 – Đà Nẵng (fixture)", "coordinates": [108.21, 16.07], "categories": ["food"], "visit_minutes": 60}
+    ],
+    "FX-HC": [
+      {"poi_id": "FX-HC-P1", "name": "POI văn hóa mẫu 1 – Hải Châu (fixture)", "coordinates": [108.222, 16.068], "categories": ["culture"], "visit_minutes": 60},
+      {"poi_id": "FX-HC-P2", "name": "POI ẩm thực mẫu 2 – Hải Châu (fixture)", "coordinates": [108.215, 16.05], "categories": ["food"], "visit_minutes": 60}
+    ],
+    "FX-ST": [
+      {"poi_id": "FX-ST-P1", "name": "POI thiên nhiên mẫu 1 – Sơn Trà (fixture)", "coordinates": [108.28, 16.11], "categories": ["nature", "adventure"], "visit_minutes": 120},
+      {"poi_id": "FX-ST-P2", "name": "POI thư giãn mẫu 2 – Sơn Trà (fixture)", "coordinates": [108.247, 16.07], "categories": ["relaxation"], "visit_minutes": 90}
+    ],
+    "FX-HA": [],
+    "FX-HCM": [
+      {"poi_id": "FX-HCM-P1", "name": "POI văn hóa mẫu 1 – TP.HCM (fixture)", "coordinates": [106.699, 10.78], "categories": ["culture"], "visit_minutes": 90},
+      {"poi_id": "FX-HCM-P2", "name": "POI ẩm thực mẫu 2 – TP.HCM (fixture)", "coordinates": [106.69, 10.77], "categories": ["food"], "visit_minutes": 60}
+    ],
+    "FX-CT": [
+      {"poi_id": "FX-CT-P1", "name": "POI văn hóa mẫu 1 – Cần Thơ (fixture)", "coordinates": [105.787, 10.034], "categories": ["culture", "food"], "visit_minutes": 120},
+      {"poi_id": "FX-CT-P2", "name": "POI thiên nhiên mẫu 2 – Cần Thơ (fixture)", "coordinates": [105.76, 10.02], "categories": ["nature"], "visit_minutes": 90},
+      {"poi_id": "FX-CT-P3", "name": "POI gia đình mẫu 3 – Cần Thơ (fixture)", "coordinates": [105.75, 10.05], "categories": ["family"], "visit_minutes": 60}
+    ],
+    "FX-HB-HB": [
+      {"poi_id": "FX-HB-HB-P1", "name": "POI thiên nhiên mẫu 1 – Hòa Bình (fixture)", "coordinates": [105.35, 20.81], "categories": ["nature"], "visit_minutes": 90}
+    ],
+    "FX-HB-BL": [
+      {"poi_id": "FX-HB-BL-P1", "name": "POI thiên nhiên mẫu 1 – Hòa Bình, Bạc Liêu (fixture)", "coordinates": [105.63, 9.28], "categories": ["nature"], "visit_minutes": 60}
+    ]
+  }
+}

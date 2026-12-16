@@ -1,0 +1,2833 @@
+{
+  "tc_09_01_feasible_2d2p": {
+    "request_id": "tc-09-01",
+    "generated_at": "2026-11-15T17:54:01.484539Z",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "status": "complete",
+    "feasibility": "feasible",
+    "data_mode": "fixture",
+    "resolved_locations": {
+      "origin": {
+        "place_id": "FX-HN",
+        "name": "Hà Nội",
+        "province": "Hà Nội",
+        "country_code": "VN",
+        "coordinates": [
+          105.8342,
+          21.0278
+        ],
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      "destination": {
+        "place_id": "FX-NB",
+        "name": "Ninh Bình",
+        "province": "Ninh Bình",
+        "country_code": "VN",
+        "coordinates": [
+          105.975,
+          20.2539
+        ],
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      "relation": "cross_province"
+    },
+    "transport": {
+      "intercity": {
+        "requested_mode": "car",
+        "selected_mode": "car",
+        "route_support": "supported",
+        "reason": "Phương tiện do người dùng chọn; thời gian là ước tính tuyến từ dữ liệu mẫu."
+      },
+      "local": {
+        "requested_mode": "motorbike",
+        "selected_mode": "motorbike",
+        "route_support": "supported",
+        "reason": "Phương tiện tại chỗ do người dùng chọn; dùng thời gian nội vùng của dữ liệu mẫu."
+      }
+    },
+    "days": [
+      {
+        "day_number": 1,
+        "date": "2026-10-10",
+        "stops": [
+          {
+            "stop_id": "D1-S1",
+            "kind": "origin_anchor",
+            "place_id": "FX-HN",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Hà Nội",
+            "coordinates": [
+              105.8342,
+              21.0278
+            ],
+            "arrival_time": "08:00",
+            "departure_time": "08:00",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D1-S2",
+            "kind": "destination_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "10:25",
+            "departure_time": "10:25",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D1-S3",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P1",
+            "location_ref_stop_id": null,
+            "name": "POI văn hóa mẫu 1 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.902,
+              20.286
+            ],
+            "arrival_time": "11:20",
+            "departure_time": "12:50",
+            "visit_minutes": 90,
+            "visit_minutes_range": {
+              "lower": 90,
+              "upper": 90
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D1-S4",
+            "kind": "break",
+            "place_id": null,
+            "poi_id": null,
+            "location_ref_stop_id": "D1-S3",
+            "name": "Nghỉ và ăn uống gần POI văn hóa mẫu 1 – Ninh Bình (fixture)",
+            "coordinates": null,
+            "arrival_time": "12:50",
+            "departure_time": "13:50",
+            "visit_minutes": 60,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [],
+            "assumption_ids": [
+              "A-BREAK"
+            ]
+          },
+          {
+            "stop_id": "D1-S5",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P4",
+            "location_ref_stop_id": null,
+            "name": "POI gia đình mẫu 4 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.89,
+              20.22
+            ],
+            "arrival_time": "14:45",
+            "departure_time": "16:15",
+            "visit_minutes": 90,
+            "visit_minutes_range": {
+              "lower": 90,
+              "upper": 90
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D1-S6",
+            "kind": "stay_area_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "17:10",
+            "departure_time": "17:10",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": [
+              "A-STAY-AREA"
+            ]
+          }
+        ],
+        "legs": [
+          {
+            "leg_id": "D1-L1",
+            "from_stop_id": "D1-S1",
+            "to_stop_id": "D1-S2",
+            "scope": "intercity",
+            "mode": "car",
+            "route_support": "supported",
+            "distance_meters": 95000,
+            "duration_minutes_range": {
+              "lower": 100,
+              "upper": 130
+            },
+            "buffer_minutes": 15,
+            "departure_time": "08:00",
+            "arrival_time": "10:25",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER"
+            ]
+          },
+          {
+            "leg_id": "D1-L2",
+            "from_stop_id": "D1-S2",
+            "to_stop_id": "D1-S3",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "10:25",
+            "arrival_time": "11:20",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D1-L3",
+            "from_stop_id": "D1-S3",
+            "to_stop_id": "D1-S4",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 0,
+            "duration_minutes_range": {
+              "lower": 0,
+              "upper": 0
+            },
+            "buffer_minutes": 0,
+            "departure_time": "12:50",
+            "arrival_time": "12:50",
+            "source_ids": [],
+            "assumption_ids": [
+              "A-SAME-LOCATION"
+            ]
+          },
+          {
+            "leg_id": "D1-L4",
+            "from_stop_id": "D1-S4",
+            "to_stop_id": "D1-S5",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "13:50",
+            "arrival_time": "14:45",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D1-L5",
+            "from_stop_id": "D1-S5",
+            "to_stop_id": "D1-S6",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "16:15",
+            "arrival_time": "17:10",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          }
+        ]
+      },
+      {
+        "day_number": 2,
+        "date": "2026-10-11",
+        "stops": [
+          {
+            "stop_id": "D2-S1",
+            "kind": "stay_area_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "08:00",
+            "departure_time": "08:00",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": [
+              "A-STAY-AREA"
+            ]
+          },
+          {
+            "stop_id": "D2-S2",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P2",
+            "location_ref_stop_id": null,
+            "name": "POI thiên nhiên mẫu 2 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.92,
+              20.25
+            ],
+            "arrival_time": "08:55",
+            "departure_time": "10:55",
+            "visit_minutes": 120,
+            "visit_minutes_range": {
+              "lower": 120,
+              "upper": 120
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D2-S3",
+            "kind": "break",
+            "place_id": null,
+            "poi_id": null,
+            "location_ref_stop_id": "D2-S2",
+            "name": "Nghỉ và ăn uống gần POI thiên nhiên mẫu 2 – Ninh Bình (fixture)",
+            "coordinates": null,
+            "arrival_time": "10:55",
+            "departure_time": "11:55",
+            "visit_minutes": 60,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [],
+            "assumption_ids": [
+              "A-BREAK"
+            ]
+          },
+          {
+            "stop_id": "D2-S4",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P3",
+            "location_ref_stop_id": null,
+            "name": "POI ẩm thực mẫu 3 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.975,
+              20.255
+            ],
+            "arrival_time": "12:50",
+            "departure_time": "13:50",
+            "visit_minutes": 60,
+            "visit_minutes_range": {
+              "lower": 60,
+              "upper": 60
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D2-S5",
+            "kind": "destination_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "14:45",
+            "departure_time": "14:45",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D2-S6",
+            "kind": "origin_anchor",
+            "place_id": "FX-HN",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Hà Nội",
+            "coordinates": [
+              105.8342,
+              21.0278
+            ],
+            "arrival_time": "17:10",
+            "departure_time": "17:10",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          }
+        ],
+        "legs": [
+          {
+            "leg_id": "D2-L1",
+            "from_stop_id": "D2-S1",
+            "to_stop_id": "D2-S2",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "08:00",
+            "arrival_time": "08:55",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L2",
+            "from_stop_id": "D2-S2",
+            "to_stop_id": "D2-S3",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 0,
+            "duration_minutes_range": {
+              "lower": 0,
+              "upper": 0
+            },
+            "buffer_minutes": 0,
+            "departure_time": "10:55",
+            "arrival_time": "10:55",
+            "source_ids": [],
+            "assumption_ids": [
+              "A-SAME-LOCATION"
+            ]
+          },
+          {
+            "leg_id": "D2-L3",
+            "from_stop_id": "D2-S3",
+            "to_stop_id": "D2-S4",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "11:55",
+            "arrival_time": "12:50",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L4",
+            "from_stop_id": "D2-S4",
+            "to_stop_id": "D2-S5",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "13:50",
+            "arrival_time": "14:45",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L5",
+            "from_stop_id": "D2-S5",
+            "to_stop_id": "D2-S6",
+            "scope": "intercity",
+            "mode": "car",
+            "route_support": "supported",
+            "distance_meters": 95000,
+            "duration_minutes_range": {
+              "lower": 100,
+              "upper": 130
+            },
+            "buffer_minutes": 15,
+            "departure_time": "14:45",
+            "arrival_time": "17:10",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER"
+            ]
+          }
+        ]
+      }
+    ],
+    "budget": {
+      "items": [
+        {
+          "cost_id": "C-OUT",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L1"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-RETURN",
+          "category": "transport",
+          "basis_refs": [
+            "D2-L5"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-LOCAL",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L2",
+            "D1-L3",
+            "D1-L4",
+            "D1-L5",
+            "D2-L1",
+            "D2-L2",
+            "D2-L3",
+            "D2-L4"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-LOCAL-MOTORBIKE"
+          ]
+        },
+        {
+          "cost_id": "C-STAY",
+          "category": "stay",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "room_night",
+          "unit_price_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "amount_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-STAY"
+          ]
+        },
+        {
+          "cost_id": "C-FOOD",
+          "category": "food",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 12.0,
+          "unit": "person_meal",
+          "unit_price_range_vnd": {
+            "lower": 80000,
+            "upper": 80000
+          },
+          "amount_range_vnd": {
+            "lower": 960000,
+            "upper": 960000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-FOOD"
+          ]
+        },
+        {
+          "cost_id": "C-ACTIVITY",
+          "category": "activity",
+          "basis_refs": [
+            "D1-S3",
+            "D1-S5",
+            "D2-S2",
+            "D2-S4"
+          ],
+          "required": true,
+          "quantity": 8.0,
+          "unit": "person_visit",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 600000,
+            "upper": 600000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-ACTIVITY"
+          ]
+        },
+        {
+          "cost_id": "C-OTHER",
+          "category": "other",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 0.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "not_applicable",
+          "source_ids": [],
+          "assumption_ids": [
+            "A-NO-OTHER"
+          ]
+        }
+      ],
+      "quantity_basis": {
+        "room_count": 1,
+        "nights": 1,
+        "person_meals": 12
+      },
+      "manifest_complete": true,
+      "missing_cost_ids": [],
+      "known_subtotal_range_vnd": {
+        "lower": 2660000,
+        "upper": 2660000
+      },
+      "total_range_vnd": {
+        "lower": 2660000,
+        "upper": 2660000
+      },
+      "within_budget": true
+    },
+    "sources": [
+      {
+        "id": "S-FX-GEO",
+        "provider": "dev-fixture",
+        "kind": "geocoding",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "Địa danh và tọa độ xấp xỉ tự dựng để phát triển; không phải geocode trực tiếp.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-POI",
+        "provider": "dev-fixture",
+        "kind": "poi",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "POI tổng hợp tự dựng để thử; không khẳng định địa điểm thực hoặc giờ mở cửa.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-ROUTE",
+        "provider": "dev-fixture",
+        "kind": "route",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "Thời gian/quãng đường tự dựng để thử; không phải định tuyến hay lịch vận tải.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-PRICE",
+        "provider": "dev-fixture",
+        "kind": "price",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470781Z",
+        "source_updated_at": null,
+        "attribution": "Giả định giá tự dựng để phát triển; không phải báo giá thị trường.",
+        "provenance_mode": "snapshot"
+      }
+    ],
+    "assumptions": [
+      {
+        "assumption_id": "A-DWELL",
+        "kind": "timing",
+        "text": "Thời lượng tham quan lấy từ dữ liệu mẫu dạng {n,n}; không xác nhận thời lượng thực.",
+        "source_ids": [
+          "S-FX-POI"
+        ]
+      },
+      {
+        "assumption_id": "A-ACCESS",
+        "kind": "access",
+        "text": "Giả định POI tiếp cận được trong giờ đặt lịch; dữ liệu mẫu không có giờ mở cửa.",
+        "source_ids": [
+          "S-FX-POI"
+        ]
+      },
+      {
+        "assumption_id": "A-BREAK",
+        "kind": "timing",
+        "text": "Nghỉ/ăn uống 60 phút tại cùng khu vực điểm trước; không tự chọn quán cụ thể.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-STAY-AREA",
+        "kind": "stay_area",
+        "text": "Khu vực lưu trú dùng tọa độ đại diện của Ninh Bình; chưa chọn chỗ nghỉ thực.",
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      {
+        "assumption_id": "A-BUFFER",
+        "kind": "timing",
+        "text": "Dành thêm 15 phút mỗi chặng có di chuyển; dùng cận trên thời gian tuyến.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-LOCAL-AREA",
+        "kind": "timing",
+        "text": "Mọi chặng nội vùng trong dữ liệu mẫu dùng cùng một khoảng thời gian điển hình của khu vực; không phải tuyến thật.",
+        "source_ids": [
+          "S-FX-ROUTE"
+        ]
+      },
+      {
+        "assumption_id": "A-SAME-LOCATION",
+        "kind": "timing",
+        "text": "Hai điểm liên tiếp cùng vị trí; không phát sinh di chuyển (same_location).",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-PRICE-INTERCITY-CAR",
+        "kind": "price",
+        "text": "Chi phí di chuyển ô tô liên vùng Hà Nội – Ninh Bình ước tính 300.000đ/chuyến/chiều.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-LOCAL-MOTORBIKE",
+        "kind": "price",
+        "text": "Chi phí đi lại nội vùng bằng xe máy tại Ninh Bình giả định không tính thêm phí riêng (đã bao gồm trong chi phí phương tiện cá nhân).",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-ROOMS",
+        "kind": "quantity",
+        "text": "Số phòng = ceil(2/2) = 1; là công thức giả định, không phải phòng đã đặt.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-PRICE-STAY",
+        "kind": "price",
+        "text": "Khách sạn tiêu chuẩn 2 người tại Ninh Bình ước tính 500.000đ/phòng/đêm.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-FOOD",
+        "kind": "price",
+        "text": "Định mức ăn uống tại Ninh Bình ước tính 80.000đ/người/bữa.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-ACTIVITY",
+        "kind": "price",
+        "text": "Vé tham quan điểm văn hóa Ninh Bình ước tính 100.000đ/người.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-NO-OTHER",
+        "kind": "not_applicable",
+        "text": "Dữ liệu mẫu không phát sinh chi phí khác ngoài các khoản đã liệt kê.",
+        "source_ids": []
+      }
+    ],
+    "rag_citations": [],
+    "explanations": [
+      {
+        "explanation_id": "E-SUMMARY",
+        "text": "Lịch trình 2 ngày từ Hà Nội đến Ninh Bình với 4 điểm tham quan; dự toán 2,660,000–2,660,000 VND.",
+        "source_ids": [
+          "S-FX-GEO"
+        ],
+        "citation_ids": [],
+        "assumption_ids": []
+      }
+    ],
+    "validation": {
+      "candidate_id": "CP-1",
+      "feasibility": "feasible",
+      "violations": [],
+      "unknowns": [],
+      "soft_score": {
+        "interest_match": 0.75,
+        "travel_minutes_upper": 620,
+        "budget_upper_vnd": 2660000
+      }
+    },
+    "warnings": [
+      {
+        "code": "FIXTURE_DATA",
+        "message": "Kết quả dùng dữ liệu mẫu tự dựng để phát triển; không phải tra cứu trực tiếp.",
+        "affected_refs": []
+      }
+    ],
+    "resource_usage": {
+      "external_http_calls": 0,
+      "model_calls": 0,
+      "total_tokens": 0,
+      "elapsed_ms": 5,
+      "repair_rounds": 0,
+      "termination_reason": "accepted"
+    }
+  },
+  "tc_09_02_infeasible_budget_after_repair": {
+    "request_id": "tc-09-02",
+    "generated_at": "2026-11-15T17:54:01.489931Z",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "status": "complete",
+    "feasibility": "infeasible",
+    "data_mode": "fixture",
+    "resolved_locations": {
+      "origin": {
+        "place_id": "FX-HN",
+        "name": "Hà Nội",
+        "province": "Hà Nội",
+        "country_code": "VN",
+        "coordinates": [
+          105.8342,
+          21.0278
+        ],
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      "destination": {
+        "place_id": "FX-NB",
+        "name": "Ninh Bình",
+        "province": "Ninh Bình",
+        "country_code": "VN",
+        "coordinates": [
+          105.975,
+          20.2539
+        ],
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      "relation": "cross_province"
+    },
+    "transport": {
+      "intercity": {
+        "requested_mode": "car",
+        "selected_mode": "car",
+        "route_support": "supported",
+        "reason": "Phương tiện do người dùng chọn; thời gian là ước tính tuyến từ dữ liệu mẫu."
+      },
+      "local": {
+        "requested_mode": "motorbike",
+        "selected_mode": "motorbike",
+        "route_support": "supported",
+        "reason": "Phương tiện tại chỗ do người dùng chọn; dùng thời gian nội vùng của dữ liệu mẫu."
+      }
+    },
+    "days": [
+      {
+        "day_number": 1,
+        "date": "2026-10-10",
+        "stops": [
+          {
+            "stop_id": "D1-S1",
+            "kind": "origin_anchor",
+            "place_id": "FX-HN",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Hà Nội",
+            "coordinates": [
+              105.8342,
+              21.0278
+            ],
+            "arrival_time": "08:00",
+            "departure_time": "08:00",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D1-S2",
+            "kind": "destination_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "10:25",
+            "departure_time": "10:25",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D1-S3",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P1",
+            "location_ref_stop_id": null,
+            "name": "POI văn hóa mẫu 1 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.902,
+              20.286
+            ],
+            "arrival_time": "11:20",
+            "departure_time": "12:50",
+            "visit_minutes": 90,
+            "visit_minutes_range": {
+              "lower": 90,
+              "upper": 90
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D1-S4",
+            "kind": "break",
+            "place_id": null,
+            "poi_id": null,
+            "location_ref_stop_id": "D1-S3",
+            "name": "Nghỉ và ăn uống gần POI văn hóa mẫu 1 – Ninh Bình (fixture)",
+            "coordinates": null,
+            "arrival_time": "12:50",
+            "departure_time": "13:50",
+            "visit_minutes": 60,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [],
+            "assumption_ids": [
+              "A-BREAK"
+            ]
+          },
+          {
+            "stop_id": "D1-S5",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P4",
+            "location_ref_stop_id": null,
+            "name": "POI gia đình mẫu 4 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.89,
+              20.22
+            ],
+            "arrival_time": "14:45",
+            "departure_time": "16:15",
+            "visit_minutes": 90,
+            "visit_minutes_range": {
+              "lower": 90,
+              "upper": 90
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D1-S6",
+            "kind": "stay_area_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "17:10",
+            "departure_time": "17:10",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": [
+              "A-STAY-AREA"
+            ]
+          }
+        ],
+        "legs": [
+          {
+            "leg_id": "D1-L1",
+            "from_stop_id": "D1-S1",
+            "to_stop_id": "D1-S2",
+            "scope": "intercity",
+            "mode": "car",
+            "route_support": "supported",
+            "distance_meters": 95000,
+            "duration_minutes_range": {
+              "lower": 100,
+              "upper": 130
+            },
+            "buffer_minutes": 15,
+            "departure_time": "08:00",
+            "arrival_time": "10:25",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER"
+            ]
+          },
+          {
+            "leg_id": "D1-L2",
+            "from_stop_id": "D1-S2",
+            "to_stop_id": "D1-S3",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "10:25",
+            "arrival_time": "11:20",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D1-L3",
+            "from_stop_id": "D1-S3",
+            "to_stop_id": "D1-S4",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 0,
+            "duration_minutes_range": {
+              "lower": 0,
+              "upper": 0
+            },
+            "buffer_minutes": 0,
+            "departure_time": "12:50",
+            "arrival_time": "12:50",
+            "source_ids": [],
+            "assumption_ids": [
+              "A-SAME-LOCATION"
+            ]
+          },
+          {
+            "leg_id": "D1-L4",
+            "from_stop_id": "D1-S4",
+            "to_stop_id": "D1-S5",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "13:50",
+            "arrival_time": "14:45",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D1-L5",
+            "from_stop_id": "D1-S5",
+            "to_stop_id": "D1-S6",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "16:15",
+            "arrival_time": "17:10",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          }
+        ]
+      },
+      {
+        "day_number": 2,
+        "date": "2026-10-11",
+        "stops": [
+          {
+            "stop_id": "D2-S1",
+            "kind": "stay_area_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "08:00",
+            "departure_time": "08:00",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": [
+              "A-STAY-AREA"
+            ]
+          },
+          {
+            "stop_id": "D2-S2",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P2",
+            "location_ref_stop_id": null,
+            "name": "POI thiên nhiên mẫu 2 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.92,
+              20.25
+            ],
+            "arrival_time": "08:55",
+            "departure_time": "10:55",
+            "visit_minutes": 120,
+            "visit_minutes_range": {
+              "lower": 120,
+              "upper": 120
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D2-S3",
+            "kind": "break",
+            "place_id": null,
+            "poi_id": null,
+            "location_ref_stop_id": "D2-S2",
+            "name": "Nghỉ và ăn uống gần POI thiên nhiên mẫu 2 – Ninh Bình (fixture)",
+            "coordinates": null,
+            "arrival_time": "10:55",
+            "departure_time": "11:55",
+            "visit_minutes": 60,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [],
+            "assumption_ids": [
+              "A-BREAK"
+            ]
+          },
+          {
+            "stop_id": "D2-S4",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P3",
+            "location_ref_stop_id": null,
+            "name": "POI ẩm thực mẫu 3 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.975,
+              20.255
+            ],
+            "arrival_time": "12:50",
+            "departure_time": "13:50",
+            "visit_minutes": 60,
+            "visit_minutes_range": {
+              "lower": 60,
+              "upper": 60
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D2-S5",
+            "kind": "destination_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "14:45",
+            "departure_time": "14:45",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D2-S6",
+            "kind": "origin_anchor",
+            "place_id": "FX-HN",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Hà Nội",
+            "coordinates": [
+              105.8342,
+              21.0278
+            ],
+            "arrival_time": "17:10",
+            "departure_time": "17:10",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          }
+        ],
+        "legs": [
+          {
+            "leg_id": "D2-L1",
+            "from_stop_id": "D2-S1",
+            "to_stop_id": "D2-S2",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "08:00",
+            "arrival_time": "08:55",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L2",
+            "from_stop_id": "D2-S2",
+            "to_stop_id": "D2-S3",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 0,
+            "duration_minutes_range": {
+              "lower": 0,
+              "upper": 0
+            },
+            "buffer_minutes": 0,
+            "departure_time": "10:55",
+            "arrival_time": "10:55",
+            "source_ids": [],
+            "assumption_ids": [
+              "A-SAME-LOCATION"
+            ]
+          },
+          {
+            "leg_id": "D2-L3",
+            "from_stop_id": "D2-S3",
+            "to_stop_id": "D2-S4",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "11:55",
+            "arrival_time": "12:50",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L4",
+            "from_stop_id": "D2-S4",
+            "to_stop_id": "D2-S5",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "13:50",
+            "arrival_time": "14:45",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L5",
+            "from_stop_id": "D2-S5",
+            "to_stop_id": "D2-S6",
+            "scope": "intercity",
+            "mode": "car",
+            "route_support": "supported",
+            "distance_meters": 95000,
+            "duration_minutes_range": {
+              "lower": 100,
+              "upper": 130
+            },
+            "buffer_minutes": 15,
+            "departure_time": "14:45",
+            "arrival_time": "17:10",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER"
+            ]
+          }
+        ]
+      }
+    ],
+    "budget": {
+      "items": [
+        {
+          "cost_id": "C-OUT",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L1"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-RETURN",
+          "category": "transport",
+          "basis_refs": [
+            "D2-L5"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-LOCAL",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L2",
+            "D1-L3",
+            "D1-L4",
+            "D1-L5",
+            "D2-L1",
+            "D2-L2",
+            "D2-L3",
+            "D2-L4"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-LOCAL-MOTORBIKE"
+          ]
+        },
+        {
+          "cost_id": "C-STAY",
+          "category": "stay",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "room_night",
+          "unit_price_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "amount_range_vnd": {
+            "lower": 500000,
+            "upper": 500000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-STAY"
+          ]
+        },
+        {
+          "cost_id": "C-FOOD",
+          "category": "food",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 12.0,
+          "unit": "person_meal",
+          "unit_price_range_vnd": {
+            "lower": 80000,
+            "upper": 80000
+          },
+          "amount_range_vnd": {
+            "lower": 960000,
+            "upper": 960000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-FOOD"
+          ]
+        },
+        {
+          "cost_id": "C-ACTIVITY",
+          "category": "activity",
+          "basis_refs": [
+            "D1-S3",
+            "D1-S5",
+            "D2-S2",
+            "D2-S4"
+          ],
+          "required": true,
+          "quantity": 8.0,
+          "unit": "person_visit",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 600000,
+            "upper": 600000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-ACTIVITY"
+          ]
+        },
+        {
+          "cost_id": "C-OTHER",
+          "category": "other",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 0.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "not_applicable",
+          "source_ids": [],
+          "assumption_ids": [
+            "A-NO-OTHER"
+          ]
+        }
+      ],
+      "quantity_basis": {
+        "room_count": 1,
+        "nights": 1,
+        "person_meals": 12
+      },
+      "manifest_complete": true,
+      "missing_cost_ids": [],
+      "known_subtotal_range_vnd": {
+        "lower": 2660000,
+        "upper": 2660000
+      },
+      "total_range_vnd": {
+        "lower": 2660000,
+        "upper": 2660000
+      },
+      "within_budget": false
+    },
+    "sources": [
+      {
+        "id": "S-FX-GEO",
+        "provider": "dev-fixture",
+        "kind": "geocoding",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "Địa danh và tọa độ xấp xỉ tự dựng để phát triển; không phải geocode trực tiếp.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-POI",
+        "provider": "dev-fixture",
+        "kind": "poi",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "POI tổng hợp tự dựng để thử; không khẳng định địa điểm thực hoặc giờ mở cửa.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-ROUTE",
+        "provider": "dev-fixture",
+        "kind": "route",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "Thời gian/quãng đường tự dựng để thử; không phải định tuyến hay lịch vận tải.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-PRICE",
+        "provider": "dev-fixture",
+        "kind": "price",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470781Z",
+        "source_updated_at": null,
+        "attribution": "Giả định giá tự dựng để phát triển; không phải báo giá thị trường.",
+        "provenance_mode": "snapshot"
+      }
+    ],
+    "assumptions": [
+      {
+        "assumption_id": "A-DWELL",
+        "kind": "timing",
+        "text": "Thời lượng tham quan lấy từ dữ liệu mẫu dạng {n,n}; không xác nhận thời lượng thực.",
+        "source_ids": [
+          "S-FX-POI"
+        ]
+      },
+      {
+        "assumption_id": "A-ACCESS",
+        "kind": "access",
+        "text": "Giả định POI tiếp cận được trong giờ đặt lịch; dữ liệu mẫu không có giờ mở cửa.",
+        "source_ids": [
+          "S-FX-POI"
+        ]
+      },
+      {
+        "assumption_id": "A-BREAK",
+        "kind": "timing",
+        "text": "Nghỉ/ăn uống 60 phút tại cùng khu vực điểm trước; không tự chọn quán cụ thể.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-STAY-AREA",
+        "kind": "stay_area",
+        "text": "Khu vực lưu trú dùng tọa độ đại diện của Ninh Bình; chưa chọn chỗ nghỉ thực.",
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      {
+        "assumption_id": "A-BUFFER",
+        "kind": "timing",
+        "text": "Dành thêm 15 phút mỗi chặng có di chuyển; dùng cận trên thời gian tuyến.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-LOCAL-AREA",
+        "kind": "timing",
+        "text": "Mọi chặng nội vùng trong dữ liệu mẫu dùng cùng một khoảng thời gian điển hình của khu vực; không phải tuyến thật.",
+        "source_ids": [
+          "S-FX-ROUTE"
+        ]
+      },
+      {
+        "assumption_id": "A-SAME-LOCATION",
+        "kind": "timing",
+        "text": "Hai điểm liên tiếp cùng vị trí; không phát sinh di chuyển (same_location).",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-PRICE-INTERCITY-CAR",
+        "kind": "price",
+        "text": "Chi phí di chuyển ô tô liên vùng Hà Nội – Ninh Bình ước tính 300.000đ/chuyến/chiều.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-LOCAL-MOTORBIKE",
+        "kind": "price",
+        "text": "Chi phí đi lại nội vùng bằng xe máy tại Ninh Bình giả định không tính thêm phí riêng (đã bao gồm trong chi phí phương tiện cá nhân).",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-ROOMS",
+        "kind": "quantity",
+        "text": "Số phòng = ceil(2/2) = 1; là công thức giả định, không phải phòng đã đặt.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-PRICE-STAY",
+        "kind": "price",
+        "text": "Khách sạn tiêu chuẩn 2 người tại Ninh Bình ước tính 500.000đ/phòng/đêm.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-FOOD",
+        "kind": "price",
+        "text": "Định mức ăn uống tại Ninh Bình ước tính 80.000đ/người/bữa.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-ACTIVITY",
+        "kind": "price",
+        "text": "Vé tham quan điểm văn hóa Ninh Bình ước tính 100.000đ/người.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-NO-OTHER",
+        "kind": "not_applicable",
+        "text": "Dữ liệu mẫu không phát sinh chi phí khác ngoài các khoản đã liệt kê.",
+        "source_ids": []
+      }
+    ],
+    "rag_citations": [],
+    "explanations": [
+      {
+        "explanation_id": "E-SUMMARY",
+        "text": "Lịch trình 2 ngày từ Hà Nội đến Ninh Bình với 4 điểm tham quan; dự toán 2,660,000–2,660,000 VND.",
+        "source_ids": [
+          "S-FX-GEO"
+        ],
+        "citation_ids": [],
+        "assumption_ids": []
+      }
+    ],
+    "validation": {
+      "candidate_id": "CP-1",
+      "feasibility": "infeasible",
+      "violations": [
+        {
+          "code": "BUDGET_EXCEEDED",
+          "affected_refs": [
+            "budget"
+          ],
+          "observed": {
+            "total_upper_vnd": 2660000
+          },
+          "limit": {
+            "budget_vnd": 1000000
+          },
+          "message": "Dự toán không đạt ngân sách theo cận trên."
+        }
+      ],
+      "unknowns": [],
+      "soft_score": {
+        "interest_match": 0.75,
+        "travel_minutes_upper": 620,
+        "budget_upper_vnd": 2660000
+      }
+    },
+    "warnings": [
+      {
+        "code": "FIXTURE_DATA",
+        "message": "Kết quả dùng dữ liệu mẫu tự dựng để phát triển; không phải tra cứu trực tiếp.",
+        "affected_refs": []
+      }
+    ],
+    "resource_usage": {
+      "external_http_calls": 0,
+      "model_calls": 0,
+      "total_tokens": 0,
+      "elapsed_ms": 5,
+      "repair_rounds": 2,
+      "termination_reason": "repair_limit"
+    }
+  },
+  "tc_09_03_partial_missing_stay_price": {
+    "request_id": "tc-09-03",
+    "generated_at": "2026-11-15T17:54:01.492341Z",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "status": "partial",
+    "feasibility": "unverified",
+    "data_mode": "fixture",
+    "resolved_locations": {
+      "origin": {
+        "place_id": "FX-HN",
+        "name": "Hà Nội",
+        "province": "Hà Nội",
+        "country_code": "VN",
+        "coordinates": [
+          105.8342,
+          21.0278
+        ],
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      "destination": {
+        "place_id": "FX-NB",
+        "name": "Ninh Bình",
+        "province": "Ninh Bình",
+        "country_code": "VN",
+        "coordinates": [
+          105.975,
+          20.2539
+        ],
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      "relation": "cross_province"
+    },
+    "transport": {
+      "intercity": {
+        "requested_mode": "car",
+        "selected_mode": "car",
+        "route_support": "supported",
+        "reason": "Phương tiện do người dùng chọn; thời gian là ước tính tuyến từ dữ liệu mẫu."
+      },
+      "local": {
+        "requested_mode": "motorbike",
+        "selected_mode": "motorbike",
+        "route_support": "supported",
+        "reason": "Phương tiện tại chỗ do người dùng chọn; dùng thời gian nội vùng của dữ liệu mẫu."
+      }
+    },
+    "days": [
+      {
+        "day_number": 1,
+        "date": "2026-10-10",
+        "stops": [
+          {
+            "stop_id": "D1-S1",
+            "kind": "origin_anchor",
+            "place_id": "FX-HN",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Hà Nội",
+            "coordinates": [
+              105.8342,
+              21.0278
+            ],
+            "arrival_time": "08:00",
+            "departure_time": "08:00",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D1-S2",
+            "kind": "destination_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "10:25",
+            "departure_time": "10:25",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D1-S3",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P1",
+            "location_ref_stop_id": null,
+            "name": "POI văn hóa mẫu 1 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.902,
+              20.286
+            ],
+            "arrival_time": "11:20",
+            "departure_time": "12:50",
+            "visit_minutes": 90,
+            "visit_minutes_range": {
+              "lower": 90,
+              "upper": 90
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D1-S4",
+            "kind": "break",
+            "place_id": null,
+            "poi_id": null,
+            "location_ref_stop_id": "D1-S3",
+            "name": "Nghỉ và ăn uống gần POI văn hóa mẫu 1 – Ninh Bình (fixture)",
+            "coordinates": null,
+            "arrival_time": "12:50",
+            "departure_time": "13:50",
+            "visit_minutes": 60,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [],
+            "assumption_ids": [
+              "A-BREAK"
+            ]
+          },
+          {
+            "stop_id": "D1-S5",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P4",
+            "location_ref_stop_id": null,
+            "name": "POI gia đình mẫu 4 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.89,
+              20.22
+            ],
+            "arrival_time": "14:45",
+            "departure_time": "16:15",
+            "visit_minutes": 90,
+            "visit_minutes_range": {
+              "lower": 90,
+              "upper": 90
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D1-S6",
+            "kind": "stay_area_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "17:10",
+            "departure_time": "17:10",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": [
+              "A-STAY-AREA"
+            ]
+          }
+        ],
+        "legs": [
+          {
+            "leg_id": "D1-L1",
+            "from_stop_id": "D1-S1",
+            "to_stop_id": "D1-S2",
+            "scope": "intercity",
+            "mode": "car",
+            "route_support": "supported",
+            "distance_meters": 95000,
+            "duration_minutes_range": {
+              "lower": 100,
+              "upper": 130
+            },
+            "buffer_minutes": 15,
+            "departure_time": "08:00",
+            "arrival_time": "10:25",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER"
+            ]
+          },
+          {
+            "leg_id": "D1-L2",
+            "from_stop_id": "D1-S2",
+            "to_stop_id": "D1-S3",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "10:25",
+            "arrival_time": "11:20",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D1-L3",
+            "from_stop_id": "D1-S3",
+            "to_stop_id": "D1-S4",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 0,
+            "duration_minutes_range": {
+              "lower": 0,
+              "upper": 0
+            },
+            "buffer_minutes": 0,
+            "departure_time": "12:50",
+            "arrival_time": "12:50",
+            "source_ids": [],
+            "assumption_ids": [
+              "A-SAME-LOCATION"
+            ]
+          },
+          {
+            "leg_id": "D1-L4",
+            "from_stop_id": "D1-S4",
+            "to_stop_id": "D1-S5",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "13:50",
+            "arrival_time": "14:45",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D1-L5",
+            "from_stop_id": "D1-S5",
+            "to_stop_id": "D1-S6",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "16:15",
+            "arrival_time": "17:10",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          }
+        ]
+      },
+      {
+        "day_number": 2,
+        "date": "2026-10-11",
+        "stops": [
+          {
+            "stop_id": "D2-S1",
+            "kind": "stay_area_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "08:00",
+            "departure_time": "08:00",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": [
+              "A-STAY-AREA"
+            ]
+          },
+          {
+            "stop_id": "D2-S2",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P2",
+            "location_ref_stop_id": null,
+            "name": "POI thiên nhiên mẫu 2 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.92,
+              20.25
+            ],
+            "arrival_time": "08:55",
+            "departure_time": "10:55",
+            "visit_minutes": 120,
+            "visit_minutes_range": {
+              "lower": 120,
+              "upper": 120
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D2-S3",
+            "kind": "break",
+            "place_id": null,
+            "poi_id": null,
+            "location_ref_stop_id": "D2-S2",
+            "name": "Nghỉ và ăn uống gần POI thiên nhiên mẫu 2 – Ninh Bình (fixture)",
+            "coordinates": null,
+            "arrival_time": "10:55",
+            "departure_time": "11:55",
+            "visit_minutes": 60,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [],
+            "assumption_ids": [
+              "A-BREAK"
+            ]
+          },
+          {
+            "stop_id": "D2-S4",
+            "kind": "poi",
+            "place_id": null,
+            "poi_id": "FX-NB-P3",
+            "location_ref_stop_id": null,
+            "name": "POI ẩm thực mẫu 3 – Ninh Bình (fixture)",
+            "coordinates": [
+              105.975,
+              20.255
+            ],
+            "arrival_time": "12:50",
+            "departure_time": "13:50",
+            "visit_minutes": 60,
+            "visit_minutes_range": {
+              "lower": 60,
+              "upper": 60
+            },
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-POI"
+            ],
+            "assumption_ids": [
+              "A-ACCESS",
+              "A-DWELL"
+            ]
+          },
+          {
+            "stop_id": "D2-S5",
+            "kind": "destination_anchor",
+            "place_id": "FX-NB",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Ninh Bình",
+            "coordinates": [
+              105.975,
+              20.2539
+            ],
+            "arrival_time": "14:45",
+            "departure_time": "14:45",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          },
+          {
+            "stop_id": "D2-S6",
+            "kind": "origin_anchor",
+            "place_id": "FX-HN",
+            "poi_id": null,
+            "location_ref_stop_id": null,
+            "name": "Hà Nội",
+            "coordinates": [
+              105.8342,
+              21.0278
+            ],
+            "arrival_time": "17:10",
+            "departure_time": "17:10",
+            "visit_minutes": 0,
+            "visit_minutes_range": null,
+            "opening_hours": null,
+            "source_ids": [
+              "S-FX-GEO"
+            ],
+            "assumption_ids": []
+          }
+        ],
+        "legs": [
+          {
+            "leg_id": "D2-L1",
+            "from_stop_id": "D2-S1",
+            "to_stop_id": "D2-S2",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "08:00",
+            "arrival_time": "08:55",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L2",
+            "from_stop_id": "D2-S2",
+            "to_stop_id": "D2-S3",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 0,
+            "duration_minutes_range": {
+              "lower": 0,
+              "upper": 0
+            },
+            "buffer_minutes": 0,
+            "departure_time": "10:55",
+            "arrival_time": "10:55",
+            "source_ids": [],
+            "assumption_ids": [
+              "A-SAME-LOCATION"
+            ]
+          },
+          {
+            "leg_id": "D2-L3",
+            "from_stop_id": "D2-S3",
+            "to_stop_id": "D2-S4",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "11:55",
+            "arrival_time": "12:50",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L4",
+            "from_stop_id": "D2-S4",
+            "to_stop_id": "D2-S5",
+            "scope": "local",
+            "mode": "motorbike",
+            "route_support": "supported",
+            "distance_meters": 12000,
+            "duration_minutes_range": {
+              "lower": 25,
+              "upper": 40
+            },
+            "buffer_minutes": 15,
+            "departure_time": "13:50",
+            "arrival_time": "14:45",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER",
+              "A-LOCAL-AREA"
+            ]
+          },
+          {
+            "leg_id": "D2-L5",
+            "from_stop_id": "D2-S5",
+            "to_stop_id": "D2-S6",
+            "scope": "intercity",
+            "mode": "car",
+            "route_support": "supported",
+            "distance_meters": 95000,
+            "duration_minutes_range": {
+              "lower": 100,
+              "upper": 130
+            },
+            "buffer_minutes": 15,
+            "departure_time": "14:45",
+            "arrival_time": "17:10",
+            "source_ids": [
+              "S-FX-ROUTE"
+            ],
+            "assumption_ids": [
+              "A-BUFFER"
+            ]
+          }
+        ]
+      }
+    ],
+    "budget": {
+      "items": [
+        {
+          "cost_id": "C-OUT",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L1"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-RETURN",
+          "category": "transport",
+          "basis_refs": [
+            "D2-L5"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_leg",
+          "unit_price_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "amount_range_vnd": {
+            "lower": 300000,
+            "upper": 300000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-INTERCITY-CAR"
+          ]
+        },
+        {
+          "cost_id": "C-LOCAL",
+          "category": "transport",
+          "basis_refs": [
+            "D1-L2",
+            "D1-L3",
+            "D1-L4",
+            "D1-L5",
+            "D2-L1",
+            "D2-L2",
+            "D2-L3",
+            "D2-L4"
+          ],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-LOCAL-MOTORBIKE"
+          ]
+        },
+        {
+          "cost_id": "C-STAY",
+          "category": "stay",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 1.0,
+          "unit": "room_night",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": null,
+          "evidence_level": "unavailable",
+          "source_ids": [],
+          "assumption_ids": []
+        },
+        {
+          "cost_id": "C-FOOD",
+          "category": "food",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 12.0,
+          "unit": "person_meal",
+          "unit_price_range_vnd": {
+            "lower": 80000,
+            "upper": 80000
+          },
+          "amount_range_vnd": {
+            "lower": 960000,
+            "upper": 960000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-FOOD"
+          ]
+        },
+        {
+          "cost_id": "C-ACTIVITY",
+          "category": "activity",
+          "basis_refs": [
+            "D1-S3",
+            "D1-S5",
+            "D2-S2",
+            "D2-S4"
+          ],
+          "required": true,
+          "quantity": 8.0,
+          "unit": "person_visit",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 600000,
+            "upper": 600000
+          },
+          "evidence_level": "estimate",
+          "source_ids": [
+            "S-FX-PRICE"
+          ],
+          "assumption_ids": [
+            "A-PRICE-ACTIVITY"
+          ]
+        },
+        {
+          "cost_id": "C-OTHER",
+          "category": "other",
+          "basis_refs": [],
+          "required": true,
+          "quantity": 0.0,
+          "unit": "group_trip",
+          "unit_price_range_vnd": null,
+          "amount_range_vnd": {
+            "lower": 0,
+            "upper": 0
+          },
+          "evidence_level": "not_applicable",
+          "source_ids": [],
+          "assumption_ids": [
+            "A-NO-OTHER"
+          ]
+        }
+      ],
+      "quantity_basis": {
+        "room_count": 1,
+        "nights": 1,
+        "person_meals": 12
+      },
+      "manifest_complete": false,
+      "missing_cost_ids": [
+        "C-STAY"
+      ],
+      "known_subtotal_range_vnd": {
+        "lower": 2160000,
+        "upper": 2160000
+      },
+      "total_range_vnd": null,
+      "within_budget": null
+    },
+    "sources": [
+      {
+        "id": "S-FX-GEO",
+        "provider": "dev-fixture",
+        "kind": "geocoding",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "Địa danh và tọa độ xấp xỉ tự dựng để phát triển; không phải geocode trực tiếp.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-POI",
+        "provider": "dev-fixture",
+        "kind": "poi",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "POI tổng hợp tự dựng để thử; không khẳng định địa điểm thực hoặc giờ mở cửa.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-ROUTE",
+        "provider": "dev-fixture",
+        "kind": "route",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.470452Z",
+        "source_updated_at": null,
+        "attribution": "Thời gian/quãng đường tự dựng để thử; không phải định tuyến hay lịch vận tải.",
+        "provenance_mode": "snapshot"
+      },
+      {
+        "id": "S-FX-PRICE",
+        "provider": "dev-fixture",
+        "kind": "price",
+        "url": null,
+        "retrieved_at": "2026-11-15T17:54:01.475256Z",
+        "source_updated_at": null,
+        "attribution": "Giả định giá tự dựng để phát triển; không phải báo giá thị trường.",
+        "provenance_mode": "snapshot"
+      }
+    ],
+    "assumptions": [
+      {
+        "assumption_id": "A-DWELL",
+        "kind": "timing",
+        "text": "Thời lượng tham quan lấy từ dữ liệu mẫu dạng {n,n}; không xác nhận thời lượng thực.",
+        "source_ids": [
+          "S-FX-POI"
+        ]
+      },
+      {
+        "assumption_id": "A-ACCESS",
+        "kind": "access",
+        "text": "Giả định POI tiếp cận được trong giờ đặt lịch; dữ liệu mẫu không có giờ mở cửa.",
+        "source_ids": [
+          "S-FX-POI"
+        ]
+      },
+      {
+        "assumption_id": "A-BREAK",
+        "kind": "timing",
+        "text": "Nghỉ/ăn uống 60 phút tại cùng khu vực điểm trước; không tự chọn quán cụ thể.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-STAY-AREA",
+        "kind": "stay_area",
+        "text": "Khu vực lưu trú dùng tọa độ đại diện của Ninh Bình; chưa chọn chỗ nghỉ thực.",
+        "source_ids": [
+          "S-FX-GEO"
+        ]
+      },
+      {
+        "assumption_id": "A-BUFFER",
+        "kind": "timing",
+        "text": "Dành thêm 15 phút mỗi chặng có di chuyển; dùng cận trên thời gian tuyến.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-LOCAL-AREA",
+        "kind": "timing",
+        "text": "Mọi chặng nội vùng trong dữ liệu mẫu dùng cùng một khoảng thời gian điển hình của khu vực; không phải tuyến thật.",
+        "source_ids": [
+          "S-FX-ROUTE"
+        ]
+      },
+      {
+        "assumption_id": "A-SAME-LOCATION",
+        "kind": "timing",
+        "text": "Hai điểm liên tiếp cùng vị trí; không phát sinh di chuyển (same_location).",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-PRICE-INTERCITY-CAR",
+        "kind": "price",
+        "text": "Chi phí di chuyển ô tô liên vùng Hà Nội – Ninh Bình ước tính 300.000đ/chuyến/chiều.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-LOCAL-MOTORBIKE",
+        "kind": "price",
+        "text": "Chi phí đi lại nội vùng bằng xe máy tại Ninh Bình giả định không tính thêm phí riêng (đã bao gồm trong chi phí phương tiện cá nhân).",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-ROOMS",
+        "kind": "quantity",
+        "text": "Số phòng = ceil(2/2) = 1; là công thức giả định, không phải phòng đã đặt.",
+        "source_ids": []
+      },
+      {
+        "assumption_id": "A-PRICE-FOOD",
+        "kind": "price",
+        "text": "Định mức ăn uống tại Ninh Bình ước tính 80.000đ/người/bữa.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-PRICE-ACTIVITY",
+        "kind": "price",
+        "text": "Vé tham quan điểm văn hóa Ninh Bình ước tính 100.000đ/người.",
+        "source_ids": [
+          "S-FX-PRICE"
+        ]
+      },
+      {
+        "assumption_id": "A-NO-OTHER",
+        "kind": "not_applicable",
+        "text": "Dữ liệu mẫu không phát sinh chi phí khác ngoài các khoản đã liệt kê.",
+        "source_ids": []
+      }
+    ],
+    "rag_citations": [],
+    "explanations": [
+      {
+        "explanation_id": "E-SUMMARY",
+        "text": "Lịch trình 2 ngày từ Hà Nội đến Ninh Bình với 4 điểm tham quan; chưa đủ dữ liệu giá để kết luận tổng chi phí.",
+        "source_ids": [
+          "S-FX-GEO"
+        ],
+        "citation_ids": [],
+        "assumption_ids": []
+      }
+    ],
+    "validation": {
+      "candidate_id": "CP-1",
+      "feasibility": "unverified",
+      "violations": [],
+      "unknowns": [
+        {
+          "code": "COST_QUOTES_MISSING",
+          "affected_refs": [
+            "C-STAY"
+          ],
+          "requirement": "Dữ liệu giá hoặc giả định chi phí cho tất cả các khoản bắt buộc.",
+          "message": "Các khoản chi phí còn thiếu chưa xác định được tổng chi phí."
+        }
+      ],
+      "soft_score": {
+        "interest_match": 0.75,
+        "travel_minutes_upper": 620,
+        "budget_upper_vnd": null
+      }
+    },
+    "warnings": [
+      {
+        "code": "FIXTURE_DATA",
+        "message": "Kết quả dùng dữ liệu mẫu tự dựng để phát triển; không phải tra cứu trực tiếp.",
+        "affected_refs": []
+      },
+      {
+        "code": "PRICE_DATA_UNAVAILABLE",
+        "message": "Chưa có dữ liệu giá cho một số khoản; chưa kết luận tổng chi phí.",
+        "affected_refs": [
+          "C-STAY"
+        ]
+      }
+    ],
+    "resource_usage": {
+      "external_http_calls": 0,
+      "model_calls": 0,
+      "total_tokens": 0,
+      "elapsed_ms": 1,
+      "repair_rounds": 0,
+      "termination_reason": "accepted"
+    }
+  }
+}

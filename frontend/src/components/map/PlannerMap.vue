@@ -3,8 +3,19 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { usePlannerStore } from '@/stores/plannerStore';
+import { useToastStore } from '@/stores/toast.store';
 import { calculateDistance } from '@/utils/distance.util';
 import { Maximize2, ExternalLink, Check, AlertCircle, Settings, X, Layers, Route } from 'lucide-vue-next';
+
+export interface WorldPin {
+  id: string;
+  title: string;
+  subtitle: string;
+  lng: number;
+  lat: number;
+  status?: string;
+  color?: string;
+}
 
 interface MarkerRecord {
   marker: maplibregl.Marker;
@@ -12,10 +23,23 @@ interface MarkerRecord {
   lngLat: [number, number];
 }
 
+const props = defineProps<{
+  world?: boolean;
+  initialCenter?: [number, number];
+  worldPins?: WorldPin[];
+  activePinId?: string | null;
+}>();
+
+const emit = defineEmits<{
+  (e: 'select-pin', id: string): void;
+}>();
+
 const plannerStore = usePlannerStore();
+const toastStore = useToastStore();
 const mapContainer = ref<HTMLElement | null>(null);
 let map: maplibregl.Map | null = null;
 const markersMap = new Map<string, MarkerRecord>();
+let worldMarkers: maplibregl.Marker[] = [];
 let distanceMarkers: maplibregl.Marker[] = [];
 let resizeObserver: ResizeObserver | null = null;
 let isInitialFitDone = false;
@@ -75,8 +99,8 @@ const initMap = (tokenToUse: string) => {
     map = new maplibregl.Map({
       container: mapContainer.value,
       style: styleToUse,
-      center: [108.22, 16.06], // Center on Da Nang
-      zoom: 11.5,
+      center: props.initialCenter ?? (props.world ? [0, 20] : [108.22, 16.06]),
+      zoom: props.world && !props.initialCenter ? 1.5 : 11.5,
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
@@ -89,7 +113,11 @@ const initMap = (tokenToUse: string) => {
 
     map.on('load', () => {
       console.log('[Map] Map load event fired');
-      reconcileMarkersAndRoutes(true);
+      if (props.world) {
+        reconcileWorldPins(!props.initialCenter);
+      } else {
+        reconcileMarkersAndRoutes(true);
+      }
     });
 
     map.on('error', (e: any) => {
@@ -112,7 +140,7 @@ const initMap = (tokenToUse: string) => {
 const applyLiveToken = () => {
   const token = inputToken.value.trim();
   if (token && !token.startsWith('pk.')) {
-    alert('Token Mapbox phải bắt đầu bằng "pk."');
+    toastStore.warning('Token Mapbox phải bắt đầu bằng "pk."');
     return;
   }
   currentToken.value = token;
@@ -145,6 +173,8 @@ onUnmounted(() => {
   }
   distanceMarkers.forEach((m) => m.remove());
   distanceMarkers = [];
+  worldMarkers.forEach((m) => m.remove());
+  worldMarkers = [];
   markersMap.forEach((rec) => rec.marker.remove());
   markersMap.clear();
   if (map) {
@@ -390,7 +420,7 @@ const fitAllMarkers = () => {
 watch(
   () => plannerStore.activePlaceId,
   (newId) => {
-    if (!newId || !map) return;
+    if (props.world || !newId || !map) return;
     const place = plannerStore.allMapPlaces.find((p) => p.id === newId);
     if (place) {
       map.flyTo({ center: [place.longitude, place.latitude], zoom: 14.5, duration: 600 });
@@ -402,10 +432,101 @@ watch(
   }
 );
 
+const escapeHtml = (value?: string) =>
+  String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const reconcileWorldPins = (shouldFitBounds = false) => {
+  if (!map || !props.world) return;
+
+  worldMarkers.forEach((m) => m.remove());
+  worldMarkers = [];
+
+  const pins = props.worldPins || [];
+  pins.forEach((pin) => {
+    const isSelected = props.activePinId === pin.id;
+    const el = document.createElement('div');
+    el.className = 'cursor-pointer select-none';
+    const dot = document.createElement('div');
+    dot.style.cssText = `
+      background-color: ${pin.color || '#0D9488'};
+      color: white;
+      width: ${isSelected ? '32px' : '24px'};
+      height: ${isSelected ? '32px' : '24px'};
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      border: 2.5px solid white;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      transition: all 0.15s ease;
+    `;
+    dot.textContent = '★';
+    el.appendChild(dot);
+
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      emit('select-pin', pin.id);
+    });
+
+    const popup = new maplibregl.Popup({ offset: 20, closeButton: false }).setHTML(`
+      <div style="font-family: sans-serif; padding: 2px 4px; max-width: 220px;">
+        <h4 style="font-weight: 800; font-size: 12px; margin: 0 0 2px 0; color: #0F172A;">${escapeHtml(pin.title)}</h4>
+        <p style="font-size: 11px; color: #475569; margin: 0;">${escapeHtml(pin.subtitle)}</p>
+        ${pin.status ? `<span style="display:inline-block;margin-top:4px;font-size:10px;font-weight:700;color:#0D9488;">${escapeHtml(pin.status)}</span>` : ''}
+      </div>
+    `);
+
+    const marker = new maplibregl.Marker({ element: el })
+      .setLngLat([pin.lng, pin.lat])
+      .setPopup(popup)
+      .addTo(map!);
+    worldMarkers.push(marker);
+  });
+
+  if (shouldFitBounds && pins.length > 0) {
+    if (pins.length === 1) {
+      map.flyTo({ center: [pins[0].lng, pins[0].lat], zoom: 9.5, duration: 700 });
+    } else {
+      const bounds = new maplibregl.LngLatBounds();
+      pins.forEach((p) => bounds.extend([p.lng, p.lat]));
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, { padding: 70, maxZoom: 10, duration: 700 });
+      }
+    }
+  }
+};
+
+watch(
+  () => props.worldPins,
+  () => {
+    if (props.world) reconcileWorldPins(!props.initialCenter);
+  },
+  { deep: true },
+);
+
+watch(
+  () => props.activePinId,
+  (newId) => {
+    if (!props.world || !newId || !map) return;
+    const pin = (props.worldPins || []).find((p) => p.id === newId);
+    if (pin) {
+      map.flyTo({ center: [pin.lng, pin.lat], zoom: 10.5, duration: 700 });
+      reconcileWorldPins(false);
+    }
+  },
+);
+
 // Consolidated reactivity: update markers and fit camera smoothly whenever day or places change
 watch(
   () => [plannerStore.selectedDayNumber, plannerStore.allMapPlaces] as const,
   ([newDay], [oldDay]) => {
+    if (props.world) return;
     const isDayChanged = newDay !== oldDay;
     reconcileMarkersAndRoutes(isDayChanged || !isInitialFitDone);
   },
@@ -414,16 +535,16 @@ watch(
 </script>
 
 <template>
-  <div class="relative w-full h-full overflow-hidden bg-slate-100 flex flex-col">
+  <div class="map-frame relative w-full h-full overflow-hidden bg-slate-100 flex flex-col">
     <!-- Map Canvas -->
     <div ref="mapContainer" class="w-full h-full"></div>
 
     <!-- Top Overlay Badge: Indicator + Engine Switcher -->
-    <div class="absolute top-4 left-4 z-10 flex items-center gap-2">
+    <div class="map-source absolute top-4 left-4 z-10 flex items-center gap-2">
       <div class="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-md border border-slate-200/80 flex items-center gap-2">
         <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
         <span class="text-xs font-bold text-slate-800">
-          {{ isUsingCustomMapbox ? 'Mapbox Streets Engine' : 'Bản đồ Tương tác (Du lịch)' }}
+          {{ isUsingCustomMapbox ? 'Mapbox Streets' : 'Bản đồ du lịch' }}
         </span>
       </div>
 
@@ -439,7 +560,7 @@ watch(
     </div>
 
     <!-- Day Filter Pills & Total Distance on Map -->
-    <div class="absolute top-15 left-4 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-md p-1 rounded-2xl shadow-md border border-slate-200/80 max-w-[calc(100%-8rem)] overflow-x-auto no-scrollbar">
+    <div v-if="!world" class="absolute top-[60px] left-4 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-md p-1 rounded-2xl shadow-md border border-slate-200/80 max-w-[calc(100%-2rem)] overflow-x-auto no-scrollbar">
       <button
         type="button"
         class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
@@ -477,7 +598,8 @@ watch(
 
     <!-- Floating Fit Bounds Button -->
     <button
-      class="absolute top-4 right-4 z-10 bg-white/95 hover:bg-white hover:text-brand-blue backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-md border border-slate-200/80 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer"
+      v-if="!world"
+      class="map-fit absolute top-4 right-4 z-10 bg-white/95 hover:bg-white hover:text-brand-blue backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-md border border-slate-200/80 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer"
       title="Căn chỉnh toàn cảnh lịch trình"
       @click="fitAllMarkers"
     >
@@ -562,6 +684,16 @@ watch(
     </div>
   </div>
 </template>
+
+<style scoped>
+.map-frame { container-type: inline-size; }
+@container (max-width: 440px) {
+  .map-source button span, .map-fit span { display: none; }
+}
+@container (max-width: 300px) {
+  .map-source > div { display: none; }
+}
+</style>
 
 <style>
 .maplibregl-popup-content {

@@ -1,4 +1,16 @@
 services:
+  ai-service:
+    profiles: ["ai"]
+    build: ./ai-service
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      SE214_ENV: ${SE214_ENV:-production}
+      SE214_DATA_MODE: ${SE214_DATA_MODE:-live}
+      SE214_ORS_API_KEY: ${SE214_ORS_API_KEY:-}
+      SE214_SCOOTER_URL: ${SE214_SCOOTER_URL:-}
+      SE214_PREFERENCE_INTERPRETER: ${SE214_PREFERENCE_INTERPRETER:-1}
+      SE214_GEMINI_API_KEY: ${SE214_GEMINI_API_KEY:-}
+
   postgres:
     image: postgres:16-alpine
     container_name: wanderflow-postgres

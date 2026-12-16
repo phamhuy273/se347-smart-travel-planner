@@ -35,10 +35,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     this.logger.error(
-      `[${request.method}] ${request.url} - Status: ${status} - Message: ${JSON.stringify(message)}`,
+      `[${request.method}] ${request.path} - Status: ${status} - Message: ${JSON.stringify(message)}`,
     );
 
     response.status(status).json({
+      ...(typeof exceptionResponse === 'object' &&
+      exceptionResponse &&
+      'code' in exceptionResponse &&
+      exceptionResponse.code === 'LOCATION_AMBIGUOUS'
+        ? {
+            code: exceptionResponse.code,
+            field: Reflect.get(exceptionResponse, 'field'),
+            suggestions: Reflect.get(exceptionResponse, 'suggestions'),
+          }
+        : {}),
       statusCode: status,
       message,
       timestamp: new Date().toISOString(),

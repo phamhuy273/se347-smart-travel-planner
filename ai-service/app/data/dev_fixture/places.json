@@ -1,0 +1,16 @@
+{
+  "_note": "Dữ liệu tự dựng để phát triển/kiểm thử (dev fixture). Tọa độ [lon, lat] xấp xỉ trung tâm khu vực, không phải kết quả geocode trực tiếp. Không dùng cho demo công khai.",
+  "places": [
+    {"place_id": "FX-HN", "name": "Hà Nội", "province": "Hà Nội", "aliases": ["ha noi", "hanoi"], "coordinates": [105.8342, 21.0278]},
+    {"place_id": "FX-NB", "name": "Ninh Bình", "province": "Ninh Bình", "aliases": [], "coordinates": [105.975, 20.2539]},
+    {"place_id": "FX-DN", "name": "Đà Nẵng", "province": "Đà Nẵng", "aliases": ["da nang", "danang"], "coordinates": [108.2022, 16.0544]},
+    {"place_id": "FX-HC", "name": "Hải Châu", "province": "Đà Nẵng", "aliases": ["quận hải châu"], "coordinates": [108.2208, 16.0471]},
+    {"place_id": "FX-ST", "name": "Sơn Trà", "province": "Đà Nẵng", "aliases": ["quận sơn trà"], "coordinates": [108.2453, 16.0861]},
+    {"place_id": "FX-HA", "name": "Hội An", "province": "Quảng Nam", "aliases": [], "coordinates": [108.338, 15.8794]},
+    {"place_id": "FX-HCM", "name": "Thành phố Hồ Chí Minh", "province": "Thành phố Hồ Chí Minh", "aliases": ["hồ chí minh", "tp hcm", "tphcm", "sài gòn"], "coordinates": [106.7009, 10.7769]},
+    {"place_id": "FX-CT", "name": "Cần Thơ", "province": "Cần Thơ", "aliases": [], "coordinates": [105.7469, 10.0452]},
+    {"place_id": "FX-HB-HB", "name": "Hòa Bình", "province": "Hòa Bình", "label": "Thành phố Hòa Bình, tỉnh Hòa Bình", "aliases": ["thành phố hòa bình"], "coordinates": [105.3383, 20.8172]},
+    {"place_id": "FX-HB-BL", "name": "Hòa Bình", "province": "Bạc Liêu", "label": "Huyện Hòa Bình, tỉnh Bạc Liêu", "aliases": ["huyện hòa bình"], "coordinates": [105.6278, 9.2836]}
+  ],
+  "outside_vietnam": ["paris", "london", "tokyo", "bangkok", "singapore", "seoul"]
+}

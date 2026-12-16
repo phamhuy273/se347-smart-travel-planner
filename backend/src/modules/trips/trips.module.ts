@@ -3,10 +3,13 @@ import { AuthModule } from '../auth/auth.module';
 import { TripsController } from './trips.controller';
 import { TripsService } from './trips.service';
 
+import { AiController } from './ai.controller';
+import { AiService } from './ai.service';
+
 @Module({
   imports: [AuthModule],
-  controllers: [TripsController],
-  providers: [TripsService],
+  controllers: [AiController, TripsController],
+  providers: [TripsService, AiService],
   exports: [TripsService],
 })
 export class TripsModule {}

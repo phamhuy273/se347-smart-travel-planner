@@ -1,0 +1,23 @@
+{
+  "origin": {"query": "Hà Nội", "province": "Hà Nội"},
+  "destination": {"query": "Ninh Bình", "province": "Ninh Bình"},
+  "trip_type": "round_trip",
+  "days": 2,
+  "travelers": 2,
+  "budget_vnd": 5000000,
+  "interests": ["nature", "culture"],
+  "transport": {
+    "intercity": {"preference": "car", "label": null},
+    "local": {"preference": "motorbike", "label": null}
+  },
+  "constraints": {
+    "day_start": "08:00",
+    "day_end": "18:00",
+    "max_daily_travel_minutes": 360,
+    "transfer_buffer_minutes": 15,
+    "min_break_minutes_per_day": 60
+  },
+  "cost_preferences": {"room_people": 2, "meals_per_person_per_day": 3},
+  "price_assumptions": null,
+  "start_date": null
+}

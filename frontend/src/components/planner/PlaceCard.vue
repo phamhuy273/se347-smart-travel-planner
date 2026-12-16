@@ -23,6 +23,7 @@ const props = defineProps<{
 }>();
 
 const plannerStore = usePlannerStore();
+const failedThumbnail = ref<string>();
 const isSelected = computed(() => plannerStore.activePlaceId === props.place.id);
 
 // Edit Modal State
@@ -123,7 +124,8 @@ const handleCardClick = () => {
 <template>
   <div
     :class="[
-      'group relative bg-white rounded-2xl p-3 border transition-all duration-200 shadow-xs hover:shadow-md cursor-grab active:cursor-grabbing',
+      'group relative bg-white rounded-2xl p-3 border transition-all duration-200 shadow-xs hover:shadow-md',
+      plannerStore.isReadOnly ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
       isSelected
         ? 'border-brand-blue ring-2 ring-brand-blue/20 bg-blue-50/20'
         : 'border-slate-200/80 hover:border-slate-300',
@@ -135,7 +137,7 @@ const handleCardClick = () => {
     <div class="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-slate-100">
       <!-- Left: Drag Grip & Color-Coded Number Badge (Matching Mapbox Marker) -->
       <div class="flex items-center gap-1.5">
-        <GripVertical class="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600" />
+        <GripVertical v-if="!plannerStore.isReadOnly" class="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600" />
         <span
           v-if="orderNumber"
           class="w-5 h-5 rounded-full text-white font-extrabold text-[10px] flex items-center justify-center shadow-xs"
@@ -158,7 +160,7 @@ const handleCardClick = () => {
       </span>
 
       <!-- Right: Action Icons (Edit & Delete) -->
-      <div class="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition">
+      <div v-if="!plannerStore.isReadOnly" class="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition">
         <button
           class="p-1 text-slate-400 hover:text-brand-blue hover:bg-blue-50 rounded-lg transition"
           title="Chỉnh sửa chi tiết"
@@ -180,7 +182,8 @@ const handleCardClick = () => {
     <div class="flex items-start gap-2.5">
       <!-- Thumbnail Image -->
       <img
-        v-if="place.thumbnailUrl"
+        v-if="place.thumbnailUrl && failedThumbnail !== place.thumbnailUrl"
+        @error="failedThumbnail = place.thumbnailUrl"
         :src="place.thumbnailUrl"
         :alt="place.placeName"
         class="w-12 h-12 rounded-xl object-cover border border-slate-100 shadow-2xs flex-shrink-0"
@@ -189,7 +192,7 @@ const handleCardClick = () => {
       <!-- Text Container (Takes 100% remaining width so Title doesn't truncate prematurely) -->
       <div class="flex-1 min-w-0">
         <!-- Title (Full Width) -->
-        <h4 class="text-xs font-black text-slate-900 leading-snug group-hover:text-brand-blue transition line-clamp-2">
+        <h4 class="text-[13px] font-bold text-slate-900 leading-snug group-hover:text-brand-blue transition line-clamp-2">
           {{ place.placeName }}
         </h4>
 
@@ -202,9 +205,10 @@ const handleCardClick = () => {
         <!-- Time & Duration Pill -->
         <div class="flex items-center gap-2 mt-2 text-[11px] text-slate-600 font-medium">
           <span
-            class="flex items-center gap-1 bg-blue-50/80 hover:bg-blue-100 text-brand-blue font-bold px-2 py-0.5 rounded-md border border-blue-200/60 transition"
-            title="Bấm để chỉnh sửa giờ & thời lượng"
-            @click.stop="openEditModal"
+            class="flex items-center gap-1 bg-blue-50/80 text-brand-blue font-bold px-2 py-0.5 rounded-md border border-blue-200/60 transition"
+            :class="plannerStore.isReadOnly ? '' : 'hover:bg-blue-100'"
+            :title="plannerStore.isReadOnly ? undefined : 'Bấm để chỉnh sửa giờ & thời lượng'"
+            @click="!plannerStore.isReadOnly && ($event.stopPropagation(), openEditModal())"
           >
             <Clock class="w-3 h-3 text-brand-blue" />
             <span>{{ place.startTime || 'Chưa hẹn giờ' }}</span>

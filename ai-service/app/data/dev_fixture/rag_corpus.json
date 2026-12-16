@@ -1,0 +1,90 @@
+{
+  "_note": "Tập tài liệu hướng dẫn/lưu ý du lịch địa phương cho dev fixture (SQLite FTS5/BM25, SCRUM-38). Cố ý không tạo dữ liệu cho Hội An / Hòa Bình để kiểm chứng abstention [].",
+  "corpus_version": "v1.0-dev-fixture",
+  "chunks": [
+    {
+      "citation_id": "CIT-FX-NB-01",
+      "document_id": "DOC-FX-NB-01",
+      "chunk_id": "CHK-FX-NB-01",
+      "place_id": "FX-NB",
+      "place_names": ["Ninh Bình", "ninh binh"],
+      "tags": ["nature", "culture", "trang an", "thien nhien"],
+      "corpus_version": "v1.0-dev-fixture",
+      "title": "Lưu ý tham quan danh thắng Tràng An – Ninh Bình",
+      "source_url": "https://dulichninhbinh.vn/trang-an-notes",
+      "license": "CC-BY-4.0",
+      "source_updated_at": "2026-10-15T00:00:00Z",
+      "excerpt": "Khi tham quan khu vực sinh thái và bến thuyền tại Ninh Bình, du khách nên mang nón rộng vành, nước uống cá nhân và tuân thủ hướng dẫn an toàn đường thủy."
+    },
+    {
+      "citation_id": "CIT-FX-NB-02",
+      "document_id": "DOC-FX-NB-02",
+      "chunk_id": "CHK-FX-NB-02",
+      "place_id": "FX-NB",
+      "place_names": ["Ninh Bình", "ninh binh"],
+      "tags": ["culture", "family", "hoa lu", "van hoa"],
+      "corpus_version": "v1.0-dev-fixture",
+      "title": "Quy tắc trang phục tại khu di tích Cố đô Hoa Lư",
+      "source_url": "https://dulichninhbinh.vn/hoa-lu-heritage",
+      "license": "CC-BY-4.0",
+      "source_updated_at": "2026-10-15T00:00:00Z",
+      "excerpt": "Khu di tích lịch sử và đền thờ tại Ninh Bình khuyến nghị trang phục lịch sự, giữ trật tự và không chạm vào hiện vật bảo tồn."
+    },
+    {
+      "citation_id": "CIT-FX-ST-01",
+      "document_id": "DOC-FX-ST-01",
+      "chunk_id": "CHK-FX-ST-01",
+      "place_id": "FX-ST",
+      "place_names": ["Sơn Trà", "son tra", "Đà Nẵng", "da nang"],
+      "tags": ["nature", "adventure", "bao ton"],
+      "corpus_version": "v1.0-dev-fixture",
+      "title": "Lưu ý bảo tồn và di chuyển trên bán đảo Sơn Trà",
+      "source_url": "https://opendata.danang.gov.vn/son-tra-guide",
+      "license": "CC-BY-4.0",
+      "source_updated_at": "2026-10-15T00:00:00Z",
+      "excerpt": "Các tuyến dốc ven biển bán đảo Sơn Trà ưu tiên phương tiện an toàn, giữ vệ sinh môi trường và đi đúng tuyến đường cho phép."
+    },
+    {
+      "citation_id": "CIT-FX-CT-01",
+      "document_id": "DOC-FX-CT-01",
+      "chunk_id": "CHK-FX-CT-01",
+      "place_id": "FX-CT",
+      "place_names": ["Cần Thơ", "can tho"],
+      "tags": ["food", "culture", "cho noi"],
+      "corpus_version": "v1.0-dev-fixture",
+      "title": "Hướng dẫn trải nghiệm chợ nổi và di sản Cần Thơ",
+      "source_url": "https://canthotourism.vn/cho-noi-notes",
+      "license": "CC-BY-4.0",
+      "source_updated_at": "2026-10-15T00:00:00Z",
+      "excerpt": "Nên mang áo khoác nhẹ khi đi khu vực sông nước buổi sáng tại Cần Thơ và giữ an toàn khi lên xuống bến thuyền."
+    },
+    {
+      "citation_id": "CIT-FX-HN-01",
+      "document_id": "DOC-FX-HN-01",
+      "chunk_id": "CHK-FX-HN-01",
+      "place_id": "FX-HN",
+      "place_names": ["Hà Nội", "ha noi", "hanoi"],
+      "tags": ["culture", "food", "pho co"],
+      "corpus_version": "v1.0-dev-fixture",
+      "title": "Lưu ý tham quan khu vực di tích trung tâm Hà Nội",
+      "source_url": "https://hanoitourism.vn/heritage-notes",
+      "license": "CC-BY-4.0",
+      "source_updated_at": "2026-10-15T00:00:00Z",
+      "excerpt": "Các điểm di tích văn hóa tại Hà Nội khuyến khích trang phục gọn gàng, gửi xe đúng nơi quy định và đi bộ tại tuyến phố đi bộ cuối tuần."
+    },
+    {
+      "citation_id": "CIT-FX-HCM-01",
+      "document_id": "DOC-FX-HCM-01",
+      "chunk_id": "CHK-FX-HCM-01",
+      "place_id": "FX-HCM",
+      "place_names": ["Thành phố Hồ Chí Minh", "ho chi minh", "sai gon", "tphcm"],
+      "tags": ["culture", "food", "family"],
+      "corpus_version": "v1.0-dev-fixture",
+      "title": "Lưu ý di chuyển và tham quan trung tâm TP. Hồ Chí Minh",
+      "source_url": "https://visithcmc.vn/city-advisory",
+      "license": "CC-BY-4.0",
+      "source_updated_at": "2026-10-15T00:00:00Z",
+      "excerpt": "Nên chủ động cộng thêm thời gian đệm giờ cao điểm khi di chuyển giữa các điểm văn hóa, bảo tàng tại trung tâm TP. Hồ Chí Minh."
+    }
+  ]
+}

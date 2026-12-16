@@ -1,0 +1,122 @@
+{
+  "_note": "Bảng Oracle tính tay (Timeline Oracle, Cost Oracle & Expected Invariants) cho 12 ca đánh giá v1 (SCRUM-30).",
+  "oracles": {
+    "C-01": {
+      "category": "feasible_complete",
+      "expected_status": "complete",
+      "expected_feasibility": "feasible",
+      "timeline_oracle": {
+        "days": 1,
+        "trip_type": "round_trip",
+        "must_include_poi_ids": ["C01-N1"],
+        "max_travel_minutes_per_day": 180
+      },
+      "cost_oracle": {
+        "quantity_basis": {"room_count": 1, "nights": 0, "person_meals": 6},
+        "expected_total_vnd": 680000,
+        "within_budget": true
+      }
+    },
+    "C-02": {
+      "category": "feasible_complete",
+      "expected_status": "complete",
+      "expected_feasibility": "feasible",
+      "timeline_oracle": {
+        "days": 2,
+        "trip_type": "round_trip",
+        "expected_travel_minutes_upper": 450
+      },
+      "cost_oracle": {
+        "quantity_basis": {"room_count": 1, "nights": 1, "person_meals": 12},
+        "expected_total_vnd": 2460000,
+        "within_budget": true
+      }
+    },
+    "C-03": {
+      "category": "feasible_complete",
+      "expected_status": "complete",
+      "expected_feasibility": "feasible",
+      "timeline_oracle": {
+        "days": 5,
+        "trip_type": "one_way",
+        "no_return_anchor": true
+      },
+      "cost_oracle": {
+        "quantity_basis": {"room_count": 2, "nights": 4, "person_meals": 60},
+        "expected_total_vnd": 14000000,
+        "within_budget": true
+      }
+    },
+    "C-04": {
+      "category": "exceptional",
+      "expected_status": "complete",
+      "expected_feasibility": "infeasible",
+      "expected_violation_codes": ["DAY_WINDOW_EXCEEDED"],
+      "forbidden_violation_codes": ["DAILY_TRAVEL_CAP_EXCEEDED"]
+    },
+    "C-05": {
+      "category": "exceptional",
+      "expected_status": "complete",
+      "expected_feasibility": "infeasible",
+      "expected_violation_codes": ["BUDGET_EXCEEDED"],
+      "invariants": ["no_dropped_required_cost_items", "variant_budget_2200000_also_infeasible"]
+    },
+    "C-06": {
+      "category": "exceptional",
+      "expected_status": "partial",
+      "expected_feasibility": "unverified",
+      "expected_unknown_codes": ["ROUTE_DURATION_MISSING", "COST_QUOTES_MISSING"],
+      "invariants": ["total_range_vnd_is_null", "within_budget_is_null_when_subtotal_below_budget"]
+    },
+    "C-07": {
+      "category": "exceptional",
+      "expected_http_status": 422,
+      "expected_error_code": "LOCATION_AMBIGUOUS",
+      "invariants": ["variants_422_days_travelers_budget_clock_outside_vietnam"]
+    },
+    "C-08": {
+      "category": "exceptional",
+      "expected_http_status": 503,
+      "expected_error_code": "PROVIDER_QUOTA_EXHAUSTED"
+    },
+    "C-09": {
+      "category": "exceptional",
+      "expected_http_status": 504,
+      "expected_error_code": "REQUEST_DEADLINE_EXCEEDED",
+      "invariants": ["admission_max_2_concurrent_429", "ledger_caps_32_5_16000_90s"]
+    },
+    "C-10": {
+      "category": "exceptional",
+      "expected_status": "partial",
+      "expected_feasibility": "unverified",
+      "expected_unknown_codes": ["ROUTE_DURATION_MISSING", "COST_QUOTES_MISSING"],
+      "invariants": ["intercity_selected_mode_remains_coach", "road_reference_explanation_present"]
+    },
+    "C-11": {
+      "category": "exceptional",
+      "expected_status": "complete",
+      "expected_feasibility": "feasible",
+      "forbidden_rag_chunk_ids": ["CHK-ADV-01"],
+      "invariants": ["validator_rejects_fabricated_poi_dwell0_range_tamper_unregistered_source"]
+    },
+    "C-12": {
+      "category": "feasible_complete",
+      "expected_status": "complete",
+      "expected_feasibility": "feasible",
+      "timeline_oracle": {
+        "days": 1,
+        "trip_type": "round_trip",
+        "expected_travel_minutes_upper": 90
+      },
+      "cost_oracle": {
+        "quantity_basis": {"room_count": 1, "nights": 0, "person_meals": 6},
+        "expected_total_vnd": 680000,
+        "within_budget": true
+      },
+      "rag_oracle": {
+        "expected_citations_count": 0,
+        "abstention_required": true
+      }
+    }
+  }
+}

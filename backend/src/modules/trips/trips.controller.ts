@@ -64,6 +64,14 @@ export class TripsController {
     return this.tripsService.update(userId, tripId, dto);
   }
 
+  @Post(':id/days')
+  async addDay(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) tripId: string,
+  ) {
+    return this.tripsService.addDay(userId, tripId);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   async remove(

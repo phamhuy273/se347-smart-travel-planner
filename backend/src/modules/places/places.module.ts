@@ -12,6 +12,6 @@ import { TripRoleGuard } from './guards/trip-role.guard';
   ],
   controllers: [PlacesController],
   providers: [PlacesService, TripRoleGuard],
-  exports: [PlacesService, TripRoleGuard],
+  exports: [PlacesService, TripRoleGuard, JwtModule],
 })
 export class PlacesModule {}

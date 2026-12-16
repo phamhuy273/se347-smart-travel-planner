@@ -4,6 +4,7 @@ export interface Trip {
   dates?: string;
   duration?: string;
   members?: number;
+  members_count?: number;
   location?: string;
   destination?: string;
   author?: string;
@@ -15,7 +16,9 @@ export interface Trip {
   image?: string;
   cover_image_url?: string;
   status?: string;
-  secondary?: 'Của tôi' | 'Đã lưu';
+  secondary?: 'Của tôi' | 'Được mời' | 'Đã lưu';
+  my_role?: 'OWNER' | 'EDITOR' | 'VIEWER' | null;
+  is_bookmarked?: boolean;
   start_date?: string;
   end_date?: string;
   description?: string;

@@ -1,0 +1,339 @@
+{
+  "_note": "Dữ liệu giá mẫu tự dựng để phát triển/kiểm thử (dev fixture), không phải báo giá thị trường. Nguồn S-FX-PRICE có nhãn snapshot. Dùng để tính chi phí chuyến đi (Issue #12) khớp các kịch bản trong SPRINT_02_Khanh_Hung.docx và docs/evaluation/cases-v1.md.",
+  "intercity": [
+    {
+      "from": "FX-HN",
+      "to": "FX-NB",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 300000, "upper": 300000},
+      "assumption": "Chi phí di chuyển ô tô liên vùng Hà Nội – Ninh Bình ước tính 300.000đ/chuyến/chiều."
+    },
+    {
+      "from": "FX-HN",
+      "to": "FX-NB",
+      "mode": "motorbike",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 150000, "upper": 150000},
+      "assumption": "Chi phí xăng xe máy liên vùng Hà Nội – Ninh Bình ước tính 150.000đ/chuyến/chiều."
+    },
+    {
+      "from": "FX-HCM",
+      "to": "FX-CT",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Chi phí ô tô liên vùng TP.HCM – Cần Thơ ước tính 500.000đ/chuyến/chiều."
+    },
+    {
+      "from": "FX-DN",
+      "to": "FX-HA",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 250000, "upper": 250000},
+      "assumption": "Chi phí ô tô liên vùng Đà Nẵng – Hội An ước tính 250.000đ/chuyến/chiều."
+    },
+    {
+      "from": "FX-DN",
+      "to": "FX-HA",
+      "mode": "motorbike",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Chi phí xe máy liên vùng Đà Nẵng – Hội An ước tính 100.000đ/chuyến/chiều."
+    },
+    {
+      "from": "FX-HC",
+      "to": "FX-ST",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Chi phí ô tô kết nối Hải Châu – Sơn Trà ước tính 100.000đ/chuyến/chiều."
+    },
+    {
+      "from": "FX-HC",
+      "to": "FX-ST",
+      "mode": "motorbike",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 50000, "upper": 50000},
+      "assumption": "Chi phí xe máy kết nối Hải Châu – Sơn Trà ước tính 50.000đ/chuyến/chiều."
+    },
+    {
+      "from": "FX-HN",
+      "to": "FX-HB-HB",
+      "mode": "car",
+      "bidirectional": true,
+      "unit": "group_leg",
+      "unit_price_vnd": {"lower": 250000, "upper": 250000},
+      "assumption": "Chi phí ô tô liên vùng Hà Nội – Hòa Bình ước tính 250.000đ/chuyến/chiều."
+    }
+  ],
+  "local": {
+    "FX-NB": {
+      "motorbike": {
+        "unit": "group_trip",
+        "unit_price_vnd": {"lower": 0, "upper": 0},
+        "assumption": "Chi phí đi lại nội vùng bằng xe máy tại Ninh Bình giả định không tính thêm phí riêng (đã bao gồm trong chi phí phương tiện cá nhân)."
+      },
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 50000, "upper": 50000},
+        "assumption": "Chi phí ô tô nội vùng tại Ninh Bình ước tính 50.000đ/chặng."
+      }
+    },
+    "FX-CT": {
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 30000, "upper": 30000},
+        "assumption": "Chi phí ô tô nội vùng tại Cần Thơ ước tính 30.000đ/chặng."
+      },
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 15000, "upper": 15000},
+        "assumption": "Chi phí xe máy nội vùng tại Cần Thơ ước tính 15.000đ/chặng."
+      }
+    },
+    "FX-HN": {
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 40000, "upper": 40000},
+        "assumption": "Chi phí ô tô nội vùng tại Hà Nội ước tính 40.000đ/chặng."
+      },
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 20000, "upper": 20000},
+        "assumption": "Chi phí xe máy nội vùng tại Hà Nội ước tính 20.000đ/chặng."
+      }
+    },
+    "FX-DN": {
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 35000, "upper": 35000},
+        "assumption": "Chi phí ô tô nội vùng tại Đà Nẵng ước tính 35.000đ/chặng."
+      },
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 20000, "upper": 20000},
+        "assumption": "Chi phí xe máy nội vùng tại Đà Nẵng ước tính 20.000đ/chặng."
+      }
+    },
+    "FX-HC": {
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 20000, "upper": 20000},
+        "assumption": "Chi phí xe máy nội vùng tại Hải Châu ước tính 20.000đ/chặng."
+      },
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 35000, "upper": 35000},
+        "assumption": "Chi phí ô tô nội vùng tại Hải Châu ước tính 35.000đ/chặng."
+      }
+    },
+    "FX-ST": {
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 20000, "upper": 20000},
+        "assumption": "Chi phí xe máy nội vùng tại Sơn Trà ước tính 20.000đ/chặng."
+      },
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 35000, "upper": 35000},
+        "assumption": "Chi phí ô tô nội vùng tại Sơn Trà ước tính 35.000đ/chặng."
+      }
+    },
+    "FX-HA": {
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 20000, "upper": 20000},
+        "assumption": "Chi phí xe máy nội vùng tại Hội An ước tính 20.000đ/chặng."
+      }
+    },
+    "FX-HCM": {
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 40000, "upper": 40000},
+        "assumption": "Chi phí ô tô nội vùng tại TP.HCM ước tính 40.000đ/chặng."
+      },
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 20000, "upper": 20000},
+        "assumption": "Chi phí xe máy nội vùng tại TP.HCM ước tính 20.000đ/chặng."
+      }
+    },
+    "FX-HB-HB": {
+      "car": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 35000, "upper": 35000},
+        "assumption": "Chi phí ô tô nội vùng tại TP. Hòa Bình ước tính 35.000đ/chặng."
+      }
+    },
+    "FX-HB-BL": {
+      "motorbike": {
+        "unit": "group_leg",
+        "unit_price_vnd": {"lower": 20000, "upper": 20000},
+        "assumption": "Chi phí xe máy nội vùng tại Huyện Hòa Bình ước tính 20.000đ/chặng."
+      }
+    }
+  },
+  "stay": {
+    "FX-NB": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Khách sạn tiêu chuẩn 2 người tại Ninh Bình ước tính 500.000đ/phòng/đêm."
+    },
+    "FX-CT": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 800000, "upper": 800000},
+      "assumption": "Khách sạn tiêu chuẩn tại Cần Thơ ước tính 800.000đ/phòng/đêm."
+    },
+    "FX-HN": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 600000, "upper": 600000},
+      "assumption": "Khách sạn tiêu chuẩn tại Hà Nội ước tính 600.000đ/phòng/đêm."
+    },
+    "FX-DN": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Khách sạn tiêu chuẩn tại Đà Nẵng ước tính 500.000đ/phòng/đêm."
+    },
+    "FX-HC": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Khách sạn tiêu chuẩn tại Hải Châu ước tính 500.000đ/phòng/đêm."
+    },
+    "FX-ST": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 500000, "upper": 500000},
+      "assumption": "Khách sạn tiêu chuẩn tại Sơn Trà ước tính 500.000đ/phòng/đêm."
+    },
+    "FX-HA": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 600000, "upper": 600000},
+      "assumption": "Khách sạn tiêu chuẩn tại Hội An ước tính 600.000đ/phòng/đêm."
+    },
+    "FX-HCM": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 700000, "upper": 700000},
+      "assumption": "Khách sạn tiêu chuẩn tại TP.HCM ước tính 700.000đ/phòng/đêm."
+    },
+    "FX-HB-HB": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 400000, "upper": 400000},
+      "assumption": "Khách sạn tiêu chuẩn tại Hòa Bình ước tính 400.000đ/phòng/đêm."
+    },
+    "FX-HB-BL": {
+      "unit": "room_night",
+      "unit_price_vnd": {"lower": 350000, "upper": 350000},
+      "assumption": "Khách sạn tiêu chuẩn tại Bạc Liêu ước tính 350.000đ/phòng/đêm."
+    }
+  },
+  "food": {
+    "FX-NB": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống tại Ninh Bình ước tính 80.000đ/người/bữa."
+    },
+    "FX-CT": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Định mức ăn uống tại Cần Thơ ước tính 100.000đ/người/bữa."
+    },
+    "FX-HN": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống tại Hà Nội ước tính 80.000đ/người/bữa."
+    },
+    "FX-DN": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống tại Đà Nẵng ước tính 80.000đ/người/bữa."
+    },
+    "FX-HC": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống tại Hải Châu ước tính 80.000đ/người/bữa."
+    },
+    "FX-ST": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống tại Sơn Trà ước tính 80.000đ/người/bữa."
+    },
+    "FX-HA": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 80000, "upper": 80000},
+      "assumption": "Định mức ăn uống tại Hội An ước tính 80.000đ/người/bữa."
+    },
+    "FX-HCM": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Định mức ăn uống tại TP.HCM ước tính 100.000đ/người/bữa."
+    },
+    "FX-HB-HB": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 70000, "upper": 70000},
+      "assumption": "Định mức ăn uống tại Hòa Bình ước tính 70.000đ/người/bữa."
+    },
+    "FX-HB-BL": {
+      "unit": "person_meal",
+      "unit_price_vnd": {"lower": 60000, "upper": 60000},
+      "assumption": "Định mức ăn uống tại Bạc Liêu ước tính 60.000đ/người/bữa."
+    }
+  },
+  "activity": {
+    "default": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan điểm du lịch tiêu chuẩn ước tính 100.000đ/người/lượt."
+    },
+    "FX-NB-P1": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan điểm văn hóa Ninh Bình ước tính 100.000đ/người."
+    },
+    "FX-NB-P2": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan danh thắng thiên nhiên Ninh Bình ước tính 100.000đ/người."
+    },
+    "FX-NB-P3": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Điểm ẩm thực không thu vé vào cổng."
+    },
+    "FX-NB-P4": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan điểm du lịch gia đình Ninh Bình ước tính 100.000đ/người."
+    },
+    "FX-CT-P1": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan điểm văn hóa Cần Thơ ước tính 100.000đ/người."
+    },
+    "FX-CT-P2": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 100000, "upper": 100000},
+      "assumption": "Vé tham quan danh thắng thiên nhiên Cần Thơ ước tính 100.000đ/người."
+    },
+    "FX-CT-P3": {
+      "unit": "person_visit",
+      "unit_price_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Điểm tham quan cộng đồng Cần Thơ miễn phí vé vào cổng."
+    }
+  },
+  "other": {
+    "default": {
+      "unit": "group_trip",
+      "quantity": 0,
+      "unit_price_vnd": null,
+      "amount_range_vnd": {"lower": 0, "upper": 0},
+      "assumption": "Dữ liệu mẫu không phát sinh chi phí khác ngoài các khoản đã liệt kê."
+    }
+  }
+}

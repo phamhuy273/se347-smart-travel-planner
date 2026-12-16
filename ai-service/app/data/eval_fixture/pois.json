@@ -1,0 +1,84 @@
+{
+  "_note": "POI snapshot khóa cứng cho 12 ca đánh giá v1 (SCRUM-30). visit_minutes khóa thành range {n,n} trước planning.",
+  "pois_by_place": {
+    "EV-ST": [
+      {
+        "poi_id": "C01-N1",
+        "name": "Khu bảo tồn thiên nhiên Sơn Trà (snapshot)",
+        "coordinates": [108.28, 16.11],
+        "categories": ["nature"],
+        "visit_minutes": 60
+      },
+      {
+        "poi_id": "C01-C1",
+        "name": "Không gian văn hóa ven biển Sơn Trà (snapshot)",
+        "coordinates": [108.247, 16.07],
+        "categories": ["culture"],
+        "visit_minutes": 60
+      }
+    ],
+    "EV-NB": [
+      {
+        "poi_id": "C02-NB-P1",
+        "name": "Danh thắng sinh thái Tràng An (snapshot)",
+        "coordinates": [105.902, 20.286],
+        "categories": ["nature"],
+        "visit_minutes": 90
+      },
+      {
+        "poi_id": "C02-NB-P2",
+        "name": "Quần thể di tích Cố đô Hoa Lư (snapshot)",
+        "coordinates": [105.92, 20.25],
+        "categories": ["culture"],
+        "visit_minutes": 90
+      }
+    ],
+    "EV-CT": [
+      {
+        "poi_id": "C03-CT-P1",
+        "name": "Bảo tàng văn hóa Cần Thơ (snapshot)",
+        "coordinates": [105.787, 10.034],
+        "categories": ["culture"],
+        "visit_minutes": 90
+      },
+      {
+        "poi_id": "C03-CT-P2",
+        "name": "Chợ nổi ẩm thực sông Hậu (snapshot)",
+        "coordinates": [105.76, 10.02],
+        "categories": ["food"],
+        "visit_minutes": 90
+      },
+      {
+        "poi_id": "C03-CT-P3",
+        "name": "Nhà cổ Bình Thủy (snapshot)",
+        "coordinates": [105.75, 10.05],
+        "categories": ["culture"],
+        "visit_minutes": 90
+      },
+      {
+        "poi_id": "C03-CT-P4",
+        "name": "Phố ẩm thực Ninh Kiều (snapshot)",
+        "coordinates": [105.789, 10.031],
+        "categories": ["food"],
+        "visit_minutes": 90
+      },
+      {
+        "poi_id": "C03-CT-P5",
+        "name": "Làng nghề truyền thống Cần Thơ (snapshot)",
+        "coordinates": [105.741, 10.015],
+        "categories": ["food", "culture"],
+        "visit_minutes": 90
+      }
+    ],
+    "EV-BT": [
+      {
+        "poi_id": "C12-N1",
+        "name": "Điểm sinh thái suối Ba Tơ (snapshot)",
+        "coordinates": [108.738, 14.779],
+        "categories": ["nature"],
+        "visit_minutes": 60
+      }
+    ],
+    "EV-EMPTY": []
+  }
+}

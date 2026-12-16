@@ -1,24 +1,31 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  CalendarDays,
+  Users,
+  MapPin,
+  Globe,
+  Lock,
+  Link2,
+  MoreHorizontal,
+  ArrowRight,
+  Edit3,
+  Trash2,
+  Eye,
+} from 'lucide-vue-next';
 import type { Trip } from '@/types/trip';
+import defaultCover from '@/assets/landing-bg.png';
 
 const props = defineProps<{ trip: Trip }>();
 const emit = defineEmits<{
   (e: 'view-detail', trip: Trip): void;
+  (e: 'edit', trip: Trip): void;
   (e: 'delete', trip: Trip): void;
 }>();
 const router = useRouter();
 
 const menuOpen = ref(false);
-const img = (name?: string) => {
-  if (!name) return '';
-  try {
-    return new URL(`../../assets/my_planner/${name}`, import.meta.url).href;
-  } catch {
-    return name;
-  }
-};
 
 const closeMenu = () => {
   menuOpen.value = false;
@@ -32,22 +39,20 @@ onBeforeUnmount(() => {
   window.removeEventListener('click', closeMenu);
 });
 
-// URL đầy đủ (http, blob, /...) dùng thẳng; tên file thì lấy từ assets
 const cover = computed(() => {
   const source = props.trip.cover_image_url || props.trip.image;
-  if (!source) return '';
-  if (/^(https?:|blob:|\/)/.test(source)) return source;
-  return img(source);
+  if (!source || source === 'DaLat.png') return defaultCover;
+  if (/^(https?:|blob:|\/|data:)/.test(source)) return source;
+  return defaultCover;
 });
 
-const displayLocation = computed(() => props.trip.destination || props.trip.location || '');
+const displayLocation = computed(() => props.trip.destination || props.trip.location || 'Việt Nam');
 const displayAuthor = computed(() => props.trip.author || props.trip.owner?.full_name || 'Người dùng');
 
 const formatDate = (d?: string) => {
   if (!d) return '';
   try {
-    const date = new Date(d);
-    return date.toLocaleDateString('vi-VN');
+    return new Date(d).toLocaleDateString('vi-VN');
   } catch {
     return d;
   }
@@ -56,7 +61,7 @@ const formatDate = (d?: string) => {
 const dateRange = computed(() => {
   if (props.trip.dates) return props.trip.dates;
   if (props.trip.start_date && props.trip.end_date) {
-    return `${formatDate(props.trip.start_date)} - ${formatDate(props.trip.end_date)}`;
+    return `${formatDate(props.trip.start_date)} – ${formatDate(props.trip.end_date)}`;
   }
   return '';
 });
@@ -72,11 +77,40 @@ const duration = computed(() => {
   return '';
 });
 
-const members = computed(() => props.trip.members ?? 1);
+const members = computed(() => props.trip.members_count ?? props.trip.members ?? 1);
+const isOwner = computed(() => props.trip.my_role === 'OWNER' || props.trip.secondary === 'Của tôi');
+const isSavedOnly = computed(() => !props.trip.my_role);
+
+const visibilityMeta = computed(() => {
+  if (!props.trip.my_role) return null;
+  if (props.trip.visibility === 'PUBLIC') {
+    return { label: 'Công khai', icon: Globe, cls: 'bg-emerald-500/90 text-white' };
+  }
+  if (props.trip.visibility === 'UNLISTED') {
+    return { label: 'Có link', icon: Link2, cls: 'bg-amber-500/90 text-white' };
+  }
+  return { label: 'Riêng tư', icon: Lock, cls: 'bg-slate-900/75 text-white' };
+});
+
+const roleBadge = computed(() => {
+  if (props.trip.secondary === 'Đã lưu') return { label: 'Đã lưu', cls: 'bg-rose-500/90 text-white' };
+  if (props.trip.secondary === 'Được mời') return { label: 'Được mời', cls: 'bg-blue-600/90 text-white' };
+  return { label: 'Của tôi', cls: 'bg-white/90 text-teal-800' };
+});
+
+const onEdit = () => {
+  menuOpen.value = false;
+  emit('edit', props.trip);
+};
 
 const onViewDetail = () => {
+  menuOpen.value = false;
   if (props.trip.id) {
-    router.push(`/planner/${props.trip.id}`);
+    if (!props.trip.my_role) {
+      router.push(`/share/${props.trip.id}`);
+    } else {
+      router.push(`/planner/${props.trip.id}`);
+    }
   }
   emit('view-detail', props.trip);
 };
@@ -88,59 +122,126 @@ const onDelete = () => {
 </script>
 
 <template>
-  <article class="trip-card">
-    <div class="trip-image-wrap">
-      <img class="trip-image" :src="cover" :alt="trip.title" />
-      <button class="more-button" type="button" :aria-expanded="menuOpen" @click.stop="menuOpen = !menuOpen">
-        ...
-      </button>
-      <div v-if="menuOpen" class="card-menu" @click.stop>
-        <button type="button" @click="onViewDetail">Xem chi tiết</button>
-        <button type="button" class="delete-btn" @click="onDelete">Xóa chuyến đi</button>
+  <article
+    class="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 overflow-hidden flex flex-col group"
+  >
+    <!-- Cover Header -->
+    <div class="relative h-44 overflow-hidden cursor-pointer" @click="onViewDetail">
+      <img
+        :src="cover"
+        :alt="trip.title"
+        class="w-full h-full object-cover group-hover:scale-[1.025] transition-transform duration-500"
+      />
+      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-black/10"></div>
+
+      <!-- Top-left Role & Visibility Badges -->
+      <div class="absolute top-3 left-3 right-12 flex flex-wrap items-center gap-1.5">
+        <span :class="['px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-xs shadow-xs', roleBadge.cls]">
+          {{ roleBadge.label }}
+        </span>
+        <span
+          v-if="visibilityMeta"
+          :class="['px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs flex items-center gap-1 shadow-xs', visibilityMeta.cls]"
+        >
+          <component :is="visibilityMeta.icon" class="w-2.5 h-2.5" />
+          <span>{{ visibilityMeta.label }}</span>
+        </span>
+      </div>
+
+      <!-- Top-right Action Menu -->
+      <div class="absolute top-3 right-3" @click.stop>
+        <button
+          type="button"
+          class="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 backdrop-blur-xs shadow-sm flex items-center justify-center transition cursor-pointer"
+          aria-label="Tùy chọn chuyến đi"
+          :aria-expanded="menuOpen"
+          @click.stop="menuOpen = !menuOpen"
+        >
+          <MoreHorizontal class="w-4 h-4" />
+        </button>
+
+        <div
+          v-if="menuOpen"
+          class="absolute right-0 mt-1.5 w-40 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-20"
+        >
+          <button
+            type="button"
+            class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+            @click="onViewDetail"
+          >
+            <Eye class="w-3.5 h-3.5 text-teal-600" />
+            <span>{{ isSavedOnly ? 'Xem lịch trình' : 'Mở lịch trình' }}</span>
+          </button>
+          <button
+            v-if="isOwner"
+            type="button"
+            class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+            @click="onEdit"
+          >
+            <Edit3 class="w-3.5 h-3.5 text-sky-600" />
+            <span>Chỉnh sửa</span>
+          </button>
+          <button
+            v-if="isOwner"
+            type="button"
+            class="w-full px-3.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
+            @click="onDelete"
+          >
+            <Trash2 class="w-3.5 h-3.5" />
+            <span>Xóa chuyến đi</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom-left Location & Title -->
+      <div class="absolute bottom-3 left-3.5 right-3.5 text-white">
+        <p class="text-xs font-semibold text-white/90 flex items-center gap-1">
+          <MapPin class="w-3 h-3 text-orange-400 flex-shrink-0" />
+          <span class="truncate">{{ displayLocation }}</span>
+        </p>
+        <h2 class="text-lg font-bold leading-snug line-clamp-1 mt-0.5">{{ trip.title }}</h2>
       </div>
     </div>
 
-    <div class="trip-content">
-      <h2>{{ trip.title }}</h2>
-      <div class="trip-facts">
-        <span v-if="dateRange"><img :src="img('icon_calendar.png')" alt="" />{{ dateRange }}<template v-if="duration"> ({{ duration }})</template></span>
-        <span><img :src="img('icon_members.png')" alt="" />{{ members }} Thành viên</span>
-        <span v-if="displayLocation" class="location"><img :src="img('icon_location.svg')" alt="" />{{ displayLocation }}</span>
+    <!-- Body Info & Action -->
+    <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+      <div class="space-y-1.5 text-xs text-slate-600">
+        <div v-if="dateRange" class="flex items-center gap-1.5">
+          <CalendarDays class="w-3.5 h-3.5 text-teal-600 flex-shrink-0" />
+          <span class="truncate font-medium">{{ dateRange }}</span>
+          <span v-if="duration" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold flex-shrink-0">
+            {{ duration }}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 text-xs text-slate-500">
+          <Users class="w-3.5 h-3.5 text-sky-600 flex-shrink-0" />
+          <span>{{ members }} thành viên</span>
+        </div>
       </div>
 
-      <p class="author">Bởi {{ displayAuthor }}</p>
-      <div class="tags">
-        <span v-if="trip.status" class="tag blue">{{ trip.status }}</span>
-        <span v-if="trip.secondary" class="tag" :class="trip.secondary === 'Đã lưu' ? 'saved' : 'owned'">
-          {{ trip.secondary }}
-        </span>
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-6 h-6 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+            {{ displayAuthor.charAt(0).toUpperCase() }}
+          </div>
+          <span class="text-xs font-semibold text-slate-600 truncate">{{ displayAuthor }}</span>
+        </div>
+
+        <button
+          type="button"
+          :class="[
+            'px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition cursor-pointer flex-shrink-0',
+            isSavedOnly
+              ? 'bg-slate-900 hover:bg-slate-800 text-white'
+              : 'bg-teal-50 hover:bg-teal-600 text-teal-800 hover:text-white border border-teal-200/80',
+          ]"
+          @click="onViewDetail"
+        >
+          <span>{{ isSavedOnly ? 'Xem lịch trình' : 'Mở lịch trình' }}</span>
+          <ArrowRight class="w-3 h-3" />
+        </button>
       </div>
-      <button class="detail-button" type="button" @click="onViewDetail">Xem chi tiết</button>
     </div>
   </article>
 </template>
-
-<style scoped>
-.trip-card { min-width: 0; border-radius: 18px; background: rgb(255 255 255 / 85%); box-shadow: 0 0 5px rgb(0 0 0 / 25%); font-family: 'Be Vietnam Pro', sans-serif; }
-.trip-image-wrap { position: relative; height: 162px; margin: 13px 12px 0; }
-.trip-image { display: block; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; }
-.more-button { position: absolute; top: 6px; right: 6px; display: grid; width: 35px; height: 35px; place-items: center; border: 0; border-radius: 8px; background: #fff; font-size: 18px; font-weight: 900; letter-spacing: 1px; line-height: 1; cursor: pointer; }
-.card-menu { position: absolute; z-index: 8; top: 45px; right: 6px; width: 135px; overflow: hidden; border: 1px solid rgb(0 0 0 / 10%); border-radius: 10px; background: #fff; box-shadow: 0 5px 18px rgb(0 0 0 / 16%); font-size: 13px; font-weight: 500; }
-.card-menu button { display: block; width: 100%; border: 0; padding: 10px 14px; background: #fff; text-align: left; cursor: pointer; transition: background 120ms ease; }
-.card-menu button:hover { background: #eef8fd; }
-.card-menu button.delete-btn { color: #dc2626; font-weight: 600; border-top: 1px solid #f1f5f9; }
-.card-menu button.delete-btn:hover { background: #fef2f2; }
-.trip-content { padding: 12px 13px; }
-.trip-content h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
-.trip-facts { display: grid; grid-template-columns: 1fr 0.72fr; row-gap: 4px; color: #757d6f; font-size: 12px; }
-.trip-facts span { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
-.trip-facts img { width: 20px; height: 20px; margin-right: 6px; object-fit: contain; }
-.trip-facts .location { grid-column: 1 / -1; }
-.author { margin: 16px 3px 8px; font-size: 14px; font-weight: 500; }
-.tags { display: flex; gap: 7px; margin: 0 2px 9px; }
-.tag { display: inline-flex; align-items: center; height: 29px; padding: 0 14px; border-radius: 20px; font-size: 13px; font-weight: 500; white-space: nowrap; }
-.tag.blue { background: rgb(107 195 242 / 36%); }
-.tag.owned { background: rgb(255 145 0 / 55%); }
-.tag.saved { background: rgb(244 65 96 / 33%); }
-.detail-button { width: 100%; height: 35px; border: 0; border-radius: 10px; background: rgb(107 195 242 / 36%); color: rgb(0 0 0 / 67%); font-size: 14px; font-weight: 600; cursor: pointer; }
-</style>

@@ -31,6 +31,15 @@ enum PlaceCategory {
   OTHER
 }
 
+enum NotificationType {
+  INVITE
+  LIKE
+  COMMENT
+  CLONE
+  ROLE_CHANGED
+  SYSTEM
+}
+
 // -----------------------------------------------------------------------------
 // 1. AUTH & USERS MODULE
 // -----------------------------------------------------------------------------
@@ -53,9 +62,11 @@ model User {
   refresh_tokens  RefreshToken[]
   owned_trips     Trip[]          @relation("TripOwner")
   trip_members    TripMember[]
-  trip_likes      TripLike[]
-  trip_bookmarks  TripBookmark[]
-  trip_comments   TripComment[]
+  trip_likes          TripLike[]
+  trip_bookmarks      TripBookmark[]
+  trip_comments       TripComment[]
+  notifications       Notification[] @relation("NotificationRecipient")
+  acted_notifications Notification[] @relation("NotificationActor")
 
   @@map("users")
 }
@@ -106,7 +117,22 @@ model Trip {
   bookmarks    TripBookmark[]
   comments     TripComment[]
 
+  ai_plan TripAiPlan?
+
   @@map("trips")
+}
+
+model TripAiPlan {
+  trip_id String @id @db.Uuid
+  draft_id String @unique @db.Uuid
+  series_id String @db.Uuid
+  request Json
+  summary Json
+  created_at DateTime @default(now()) @db.Timestamptz
+  trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@index([series_id])
+  @@map("trip_ai_plans")
 }
 
 model TripDay {
@@ -237,4 +263,26 @@ model TripChecklist {
   trip Trip @relation(fields: [trip_id], references: [id], onDelete: Cascade)
 
   @@map("trip_checklists")
+}
+
+// -----------------------------------------------------------------------------
+// 7. NOTIFICATIONS MODULE
+// -----------------------------------------------------------------------------
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  user_id    String           @db.Uuid
+  actor_id   String?          @db.Uuid
+  type       NotificationType @default(SYSTEM)
+  title      String           @db.VarChar(255)
+  message    String           @db.Text
+  link       String?          @db.VarChar(500)
+  is_read    Boolean          @default(false)
+  created_at DateTime         @default(now()) @db.Timestamptz
+
+  user  User  @relation("NotificationRecipient", fields: [user_id], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actor_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id, is_read, created_at])
+  @@map("notifications")
 }
