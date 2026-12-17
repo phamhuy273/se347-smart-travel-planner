@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { isPlacePhoto, cardPhotos, lookupPlaceMedia } from '@/services/goong.service';
 import {
   Utensils,
   Camera,
@@ -23,7 +24,47 @@ const props = defineProps<{
 }>();
 
 const plannerStore = usePlannerStore();
-const failedThumbnail = ref<string>();
+const photoSlot = ref<HTMLElement>();
+const visible = ref(false);
+const fetched = ref<string[]>([]);
+const broken = ref<string[]>([]);
+const thumbnail = computed(() =>
+  [...cardPhotos(props.place), props.place.thumbnailUrl, ...(props.place.photos ?? []), ...fetched.value]
+    .filter(isPlacePhoto).find(url => !broken.value.includes(url))
+);
+let observer: IntersectionObserver | undefined;
+watch(photoSlot, el => {
+  observer?.disconnect();
+  if (!el) return;
+  if (!('IntersectionObserver' in window)) { visible.value = true; return; }
+  observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      visible.value = true;
+      observer?.disconnect();
+    }
+  });
+  observer.observe(el);
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch([visible, () => props.place.id, () => props.place.placeName, () => props.place.latitude, () => props.place.longitude],
+  async (_, __, onCleanup) => {
+    let stale = false;
+    onCleanup(() => { stale = true; });
+    fetched.value = [];
+    broken.value = [];
+    if (!visible.value || cardPhotos(props.place).length || !['ATTRACTION','SIGHTSEEING'].includes(props.place.category)) return;
+    if (thumbnail.value) return;
+    const media = await lookupPlaceMedia(props.place);
+    if (!stale) fetched.value = media.photos;
+  });
+async function skipPhoto(event: Event) {
+  broken.value.push((event.target as HTMLImageElement).getAttribute('src') || '');
+  if (!thumbnail.value && !fetched.value.length && ['ATTRACTION','SIGHTSEEING'].includes(props.place.category)) {
+    const place = props.place;
+    const media = await lookupPlaceMedia(place);
+    if (place === props.place) fetched.value = media.photos;
+  }
+}
 const isSelected = computed(() => plannerStore.activePlaceId === props.place.id);
 
 // Edit Modal State
@@ -31,6 +72,20 @@ const showEditModal = ref(false);
 const editStartTime = ref(props.place.startTime || '08:00');
 const editDuration = ref(props.place.durationMinutes || 60);
 const editCategory = ref<PlaceCategory>(props.place.category);
+// AI notes store visitor hours and tickets first, followed by the source and URL.
+const notePreview = computed(() => {
+  const notes = props.place.notes?.trim() ?? '';
+  const first = notes.split(/\r?\n/, 1)[0];
+  if (!/^(Giờ công bố |Giờ tham khảo |Chưa rõ giờ mở cửa(?: · |$))/.test(first)) return notes;
+
+  return first.split(' · ')
+    .filter(part => part !== 'Chưa rõ giờ mở cửa' && part !== 'Chưa xác minh giá vé')
+    .map(part => part.replace(/^Giờ công bố /, '').replace(/^Giờ tham khảo /, '~')
+      .replace(/^Vé phổ thông 0 ₫\/người$/, 'Miễn phí')
+      .replace(/^Vé phổ thông ([\d.]+) ₫\/người$/, '$1₫/người'))
+    .join(' · ');
+});
+
 const editNotes = ref(props.place.notes || '');
 
 // Category config: Colors & Icons
@@ -140,7 +195,7 @@ const handleCardClick = () => {
         <GripVertical v-if="!plannerStore.isReadOnly" class="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600" />
         <span
           v-if="orderNumber"
-          class="w-5 h-5 rounded-full text-white font-extrabold text-[10px] flex items-center justify-center shadow-xs"
+          class="w-5 h-5 rounded-full text-white font-extrabold text-xs flex items-center justify-center shadow-xs"
           :style="{ backgroundColor: dayColor || '#0F172A' }"
         >
           {{ orderNumber }}
@@ -150,7 +205,7 @@ const handleCardClick = () => {
       <!-- Center: Category Badge -->
       <span
         :class="[
-          'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold flex items-center gap-1 border',
+          'px-2.5 py-0.5 rounded-full text-xs font-extrabold flex items-center gap-1 border',
           currentCat.bgClass,
           currentCat.borderClass,
         ]"
@@ -180,11 +235,11 @@ const handleCardClick = () => {
 
     <!-- Main Content Layout (Thumbnail Image + Title & Address) -->
     <div class="flex items-start gap-2.5">
-      <!-- Thumbnail Image -->
+      <span ref="photoSlot" class="absolute w-px h-px pointer-events-none"></span>
       <img
-        v-if="place.thumbnailUrl && failedThumbnail !== place.thumbnailUrl"
-        @error="failedThumbnail = place.thumbnailUrl"
-        :src="place.thumbnailUrl"
+        v-if="thumbnail" loading="lazy"
+        @error="skipPhoto"
+        :src="thumbnail"
         :alt="place.placeName"
         class="w-12 h-12 rounded-xl object-cover border border-slate-100 shadow-2xs flex-shrink-0"
       />
@@ -197,13 +252,13 @@ const handleCardClick = () => {
         </h4>
 
         <!-- Address -->
-        <p v-if="place.formattedAddress" class="text-[11px] text-slate-500 truncate mt-1 flex items-center gap-1">
+        <p v-if="place.formattedAddress" class="text-xs text-slate-500 truncate mt-1 flex items-center gap-1">
           <MapPin class="w-3 h-3 text-slate-400 flex-shrink-0" />
           <span class="truncate">{{ place.formattedAddress }}</span>
         </p>
 
         <!-- Time & Duration Pill -->
-        <div class="flex items-center gap-2 mt-2 text-[11px] text-slate-600 font-medium">
+        <div class="flex items-center gap-2 mt-2 text-xs text-slate-600 font-medium">
           <span
             class="flex items-center gap-1 bg-blue-50/80 text-brand-blue font-bold px-2 py-0.5 rounded-md border border-blue-200/60 transition"
             :class="plannerStore.isReadOnly ? '' : 'hover:bg-blue-100'"
@@ -218,9 +273,8 @@ const handleCardClick = () => {
           </span>
         </div>
 
-        <!-- Notes Pill (Amber Pastel Box for Booking code / Notes) -->
-        <p v-if="place.notes" class="text-[11px] text-amber-900 bg-amber-50/80 p-2 rounded-xl mt-2 border border-amber-200/60 italic leading-tight">
-          "{{ place.notes }}"
+        <p v-if="notePreview" :title="place.notes" class="mt-1.5 text-xs leading-5 text-amber-800 dark:text-amber-300 break-words line-clamp-2">
+          {{ notePreview }}
         </p>
       </div>
     </div>
@@ -250,7 +304,7 @@ const handleCardClick = () => {
             <!-- 1. Start Time & Duration -->
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">Giờ bắt đầu</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Giờ bắt đầu</label>
                 <input
                   v-model="editStartTime"
                   type="time"
@@ -258,7 +312,7 @@ const handleCardClick = () => {
                 />
               </div>
               <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">Thời lượng (phút)</label>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Thời lượng (phút)</label>
                 <input
                   v-model.number="editDuration"
                   type="number"
@@ -271,14 +325,14 @@ const handleCardClick = () => {
 
             <!-- 2. Category Buttons -->
             <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1.5">Danh mục</label>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">Danh mục</label>
               <div class="grid grid-cols-2 gap-2">
                 <button
                   v-for="key in canonicalCategories"
                   :key="key"
                   type="button"
                   :class="[
-                    'px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border transition',
+                    'px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition',
                     editCategory === key || (key === 'ATTRACTION' && editCategory === 'SIGHTSEEING') || (key === 'RESTAURANT' && editCategory === 'FOOD')
                       ? 'border-brand-blue bg-blue-50 text-brand-blue ring-2 ring-brand-blue/20'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50',
@@ -293,7 +347,7 @@ const handleCardClick = () => {
 
             <!-- 3. Notes Textarea -->
             <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Ghi chú riêng</label>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú riêng</label>
               <textarea
                 v-model="editNotes"
                 rows="2"

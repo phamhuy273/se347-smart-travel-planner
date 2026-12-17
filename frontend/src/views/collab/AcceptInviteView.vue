@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tripCover, coverError } from '@/services/tripCover';
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { MapPin, CalendarDays, Users, CheckCircle2, AlertCircle, Loader2, ArrowRight } from 'lucide-vue-next';
@@ -60,19 +61,19 @@ const handleAccept = async () => {
     class="min-h-screen w-full flex items-center justify-center p-4 bg-cover bg-center"
     :style="{ backgroundImage: `url(${authBg})` }"
   >
-    <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-white p-7 text-center">
+    <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white p-7 text-center">
       <div v-if="loading" class="py-10 flex flex-col items-center gap-3">
         <Loader2 class="w-8 h-8 animate-spin text-teal-600" />
-        <p class="text-xs font-semibold text-slate-600">Đang kiểm tra thông tin lời mời...</p>
+        <p class="text-sm font-semibold text-slate-600">Đang kiểm tra thông tin lời mời...</p>
       </div>
 
       <div v-else-if="errorMsg && !inviteInfo" class="py-6 space-y-4">
         <AlertCircle class="w-12 h-12 text-rose-500 mx-auto" />
         <h1 class="text-lg font-extrabold text-slate-900">Không thể mở lời mời</h1>
-        <p class="text-xs text-slate-600">{{ errorMsg }}</p>
+        <p class="text-sm text-slate-600">{{ errorMsg }}</p>
         <button
           type="button"
-          class="px-5 py-2.5 rounded-full bg-slate-900 text-white text-xs font-bold cursor-pointer"
+          class="px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-bold cursor-pointer"
           @click="router.push('/dashboard')"
         >
           Về Trang chủ
@@ -80,18 +81,18 @@ const handleAccept = async () => {
       </div>
 
       <div v-else-if="inviteInfo" class="space-y-4">
-        <div v-if="inviteInfo.trip?.cover_image_url" class="h-40 rounded-2xl overflow-hidden border border-slate-100">
-          <img :src="inviteInfo.trip.cover_image_url" :alt="inviteInfo.trip.title" class="w-full h-full object-cover" />
+        <div v-if="inviteInfo.trip" class="h-40 rounded-2xl overflow-hidden border border-slate-100">
+          <img :src="tripCover(inviteInfo.trip.destination, inviteInfo.trip.cover_image_url)" @error="coverError" :alt="inviteInfo.trip.title" class="w-full h-full object-cover" />
         </div>
 
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-[11px] font-extrabold border border-teal-200">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-sm font-extrabold border border-teal-200">
           <Users class="w-3.5 h-3.5" />
-          <span>Lời mời tham gia ({{ inviteInfo.role }})</span>
+          <span>{{ inviteInfo.role === 'EDITOR' ? 'Mời cùng chỉnh sửa' : inviteInfo.role === 'VIEWER' ? 'Mời xem lịch trình' : 'Lời mời tham gia' }}</span>
         </span>
 
         <h1 class="text-xl font-extrabold text-slate-900">{{ inviteInfo.trip?.title }}</h1>
 
-        <div class="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-600">
+        <div class="flex flex-wrap items-center justify-center gap-3 text-sm text-slate-600">
           <span class="flex items-center gap-1">
             <MapPin class="w-3.5 h-3.5 text-brand-orange" />
             {{ inviteInfo.trip?.destination }}
@@ -102,26 +103,26 @@ const handleAccept = async () => {
           </span>
         </div>
 
-        <p class="text-xs text-slate-500">
+        <p v-if="inviteInfo.trip?.owner?.full_name" class="text-sm text-slate-500 break-words">
           Tạo bởi <strong>{{ inviteInfo.trip?.owner?.full_name }}</strong>
         </p>
 
-        <div v-if="!inviteInfo.is_active || inviteInfo.is_expired" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+        <div v-if="!inviteInfo.is_active || inviteInfo.is_expired" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700 font-semibold">
           {{ !inviteInfo.is_active ? 'Liên kết mời này đã bị tắt.' : 'Liên kết mời này đã hết hạn.' }}
         </div>
 
-        <div v-if="errorMsg" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+        <div v-if="errorMsg" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700 font-medium">
           {{ errorMsg }}
         </div>
-        <div v-if="successMsg" class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold flex items-center justify-center gap-1.5">
+        <div v-if="successMsg" class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700 font-semibold flex items-center justify-center gap-1.5">
           <CheckCircle2 class="w-4 h-4" />
           <span>{{ successMsg }}</span>
         </div>
 
-        <div class="flex gap-2.5 pt-2">
+        <div class="flex max-sm:flex-col-reverse gap-2.5 pt-2">
           <button
             type="button"
-            class="flex-1 py-2.5 rounded-full border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+            class="flex-1 py-2.5 rounded-full border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
             @click="router.push('/dashboard')"
           >
             Để sau
@@ -129,11 +130,11 @@ const handleAccept = async () => {
           <button
             type="button"
             :disabled="accepting || !inviteInfo.is_active || inviteInfo.is_expired"
-            class="flex-1 py-2.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+            class="flex-1 py-2.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
             @click="handleAccept"
           >
             <Loader2 v-if="accepting" class="w-4 h-4 animate-spin" />
-            <span>{{ accepting ? 'Đang tham gia...' : 'Chấp nhận tham gia' }}</span>
+            <span>{{ accepting ? 'Đang tham gia...' : 'Tham gia' }}</span>
             <ArrowRight v-if="!accepting" class="w-4 h-4" />
           </button>
         </div>

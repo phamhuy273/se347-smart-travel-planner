@@ -15,7 +15,7 @@ import {
   Eye,
 } from 'lucide-vue-next';
 import type { Trip } from '@/types/trip';
-import defaultCover from '@/assets/landing-bg.png';
+import { tripCover, coverError } from '@/services/tripCover';
 
 const props = defineProps<{ trip: Trip }>();
 const emit = defineEmits<{
@@ -39,12 +39,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('click', closeMenu);
 });
 
-const cover = computed(() => {
-  const source = props.trip.cover_image_url || props.trip.image;
-  if (!source || source === 'DaLat.png') return defaultCover;
-  if (/^(https?:|blob:|\/|data:)/.test(source)) return source;
-  return defaultCover;
-});
+const cover = computed(() => tripCover(props.trip.destination || props.trip.location, props.trip.cover_image_url || props.trip.image));
 
 const displayLocation = computed(() => props.trip.destination || props.trip.location || 'Việt Nam');
 const displayAuthor = computed(() => props.trip.author || props.trip.owner?.full_name || 'Người dùng');
@@ -128,7 +123,7 @@ const onDelete = () => {
     <!-- Cover Header -->
     <div class="relative h-44 overflow-hidden cursor-pointer" @click="onViewDetail">
       <img
-        :src="cover"
+        :src="cover" @error="coverError"
         :alt="trip.title"
         class="w-full h-full object-cover group-hover:scale-[1.025] transition-transform duration-500"
       />
@@ -141,7 +136,7 @@ const onDelete = () => {
         </span>
         <span
           v-if="visibilityMeta"
-          :class="['px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs flex items-center gap-1 shadow-xs', visibilityMeta.cls]"
+          :class="['px-2 py-0.5 rounded-full text-xs font-bold backdrop-blur-xs flex items-center gap-1 shadow-xs', visibilityMeta.cls]"
         >
           <component :is="visibilityMeta.icon" class="w-2.5 h-2.5" />
           <span>{{ visibilityMeta.label }}</span>
@@ -222,7 +217,7 @@ const onDelete = () => {
 
       <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <div class="w-6 h-6 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+          <div class="w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
             {{ displayAuthor.charAt(0).toUpperCase() }}
           </div>
           <span class="text-xs font-semibold text-slate-600 truncate">{{ displayAuthor }}</span>

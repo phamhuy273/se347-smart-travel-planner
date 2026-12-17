@@ -1,5 +1,5 @@
 import type { PlaceItem } from '@/types/planner.type';
-import { calculateDistance } from './distance.util';
+import { straightLineKm } from './distance.util';
 
 export interface RouteOptimizationResult {
   orderedPlaces: PlaceItem[];
@@ -17,15 +17,15 @@ const routeTotalKm = (places: PlaceItem[]): number => {
   let km = 0;
   for (let i = 0; i < places.length - 1; i++) {
     if (hasValidCoords(places[i]) && hasValidCoords(places[i + 1])) {
-      km += calculateDistance(
+      km += straightLineKm(
         places[i].latitude,
         places[i].longitude,
         places[i + 1].latitude,
         places[i + 1].longitude,
-      ).km;
+      );
     }
   }
-  return Number(km.toFixed(1));
+  return km;
 };
 
 /**
@@ -69,12 +69,12 @@ export function optimizePlaceOrder(places: PlaceItem[]): RouteOptimizationResult
     let bestIdx = 0;
     let bestKm = Infinity;
     for (let i = 0; i < remaining.length; i++) {
-      const dist = calculateDistance(
+      const dist = straightLineKm(
         last.latitude,
         last.longitude,
         remaining[i].latitude,
         remaining[i].longitude,
-      ).km;
+      );
       if (dist < bestKm) {
         bestKm = dist;
         bestIdx = i;

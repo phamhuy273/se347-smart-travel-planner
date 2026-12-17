@@ -243,10 +243,10 @@ const handleResetPassword = async () => {
     <div class="absolute inset-0 bg-slate-900/35 backdrop-blur-[2px]"></div>
 
     <!-- Header Mini Pill Bar -->
-    <header class="relative z-20 px-6 sm:px-12 pt-5 flex items-center justify-between">
+    <header class="relative z-20 px-3 sm:px-12 pt-5 flex items-center justify-between">
       <router-link
         to="/"
-        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/90 hover:bg-white text-slate-800 text-xs font-semibold shadow-md backdrop-blur-md transition hover:scale-105 active:scale-95"
+        class="inline-flex items-center gap-1 px-2 py-2 rounded-full bg-white/90 hover:bg-white text-slate-800 text-xs font-semibold shadow-md backdrop-blur-md transition hover:scale-105 active:scale-95"
       >
         <Home class="w-3.5 h-3.5 text-brand-orange" />
         <span>Trang chủ</span>
@@ -260,9 +260,9 @@ const handleResetPassword = async () => {
       <div class="w-full max-w-4xl bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/60 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[520px]">
         
         <!-- Cột Trái: Polaroid & Thông tin bảo mật -->
-        <div class="lg:col-span-5 bg-gradient-to-br from-teal-50/80 via-white/40 to-orange-50/60 p-6 sm:p-8 flex flex-col justify-between items-center relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-100">
+        <div class="lg:col-span-5 bg-gradient-to-br from-teal-50/80 via-white/40 to-orange-50/60 p-3 sm:p-8 flex flex-col justify-between items-center relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-100">
           <div class="w-full text-center sm:text-left z-10">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-100/80 text-teal-800 text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-100/80 text-teal-800 text-xs font-bold uppercase tracking-wider mb-2">
               <KeyRound class="w-3 h-3 text-teal-600" />
               Bảo mật tài khoản
             </span>
@@ -271,35 +271,35 @@ const handleResetPassword = async () => {
             </h1>
             
             <!-- Tiến trình 3 bước -->
-            <div class="mt-4 flex items-center gap-2">
+            <div class="mt-4 flex flex-wrap justify-center items-center gap-1 sm:gap-2">
               <div class="flex items-center gap-1.5">
                 <span
-                  class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                  class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold transition"
                   :class="step >= 1 ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-500'"
                 >1</span>
-                <span class="text-[11px] font-semibold" :class="step === 1 ? 'text-teal-700' : 'text-slate-400'">Email</span>
+                <span class="text-xs font-semibold" :class="step === 1 ? 'text-teal-700' : 'text-slate-400'">Email</span>
               </div>
               <span class="text-slate-300">→</span>
               <div class="flex items-center gap-1.5">
                 <span
-                  class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                  class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold transition"
                   :class="step >= 2 ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-500'"
                 >2</span>
-                <span class="text-[11px] font-semibold" :class="step === 2 ? 'text-teal-700' : 'text-slate-400'">Mã OTP</span>
+                <span class="text-xs font-semibold" :class="step === 2 ? 'text-teal-700' : 'text-slate-400'">Mã OTP</span>
               </div>
               <span class="text-slate-300">→</span>
               <div class="flex items-center gap-1.5">
                 <span
-                  class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition"
+                  class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold transition"
                   :class="step === 3 ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-500'"
                 >3</span>
-                <span class="text-[11px] font-semibold" :class="step === 3 ? 'text-teal-700' : 'text-slate-400'">Mật khẩu</span>
+                <span class="text-xs font-semibold" :class="step === 3 ? 'text-teal-700' : 'text-slate-400'">Mật khẩu</span>
               </div>
             </div>
           </div>
 
           <!-- Polaroid Card -->
-          <div class="relative my-6 transform -rotate-2 hover:rotate-0 transition-transform duration-300">
+          <div class="hidden lg:block relative my-6 transform -rotate-2 hover:rotate-0 transition-transform duration-300">
             <!-- Băng dính Washi Tape -->
             <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-20 h-6 bg-amber-100/90 border border-amber-200/60 shadow-xs rotate-2 z-20 pointer-events-none"></div>
 
@@ -317,7 +317,7 @@ const handleResetPassword = async () => {
             </div>
           </div>
 
-          <div class="text-[11px] text-slate-400 text-center w-full z-10">
+          <div class="text-xs text-slate-400 text-center w-full z-10">
             Hỗ trợ 24/7: <span class="text-teal-600 font-semibold">support@wanderflow.vn</span>
           </div>
         </div>
@@ -358,7 +358,7 @@ const handleResetPassword = async () => {
 
             <form class="space-y-4" @submit.prevent="handleSendOtp">
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                <label class="block text-sm font-semibold text-slate-700 mb-1">
                   Địa chỉ Email
                 </label>
                 <div class="relative rounded-xl">
@@ -372,7 +372,7 @@ const handleResetPassword = async () => {
                     :class="errors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                   />
                 </div>
-                <p v-if="errors.email" class="mt-1 text-[11px] text-red-500 font-medium">
+                <p v-if="errors.email" class="mt-1 text-xs text-red-500 font-medium">
                   {{ errors.email }}
                 </p>
               </div>
@@ -416,7 +416,7 @@ const handleResetPassword = async () => {
 
             <!-- Giao diện 6 ô nhập số riêng biệt chuẩn vé du lịch -->
             <div class="my-6">
-              <label class="block text-xs font-semibold text-slate-700 mb-2 text-center">
+              <label class="block text-sm font-semibold text-slate-700 mb-2 text-center">
                 Nhập 6 chữ số mã xác thực
               </label>
               <div class="flex justify-center items-center gap-2 sm:gap-3" @paste="handleDigitPaste">
@@ -434,7 +434,7 @@ const handleResetPassword = async () => {
                   @keydown="handleDigitKeydown(idx, $event)"
                 />
               </div>
-              <p v-if="errors.otp" class="mt-2 text-center text-[11px] text-red-500 font-medium">
+              <p v-if="errors.otp" class="mt-2 text-center text-xs text-red-500 font-medium">
                 {{ errors.otp }}
               </p>
             </div>
@@ -494,7 +494,7 @@ const handleResetPassword = async () => {
             <form class="space-y-3.5" @submit.prevent="handleResetPassword">
               <!-- Mật khẩu mới -->
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                <label class="block text-sm font-semibold text-slate-700 mb-1">
                   Mật khẩu mới
                 </label>
                 <div class="relative rounded-xl">
@@ -515,14 +515,14 @@ const handleResetPassword = async () => {
                     <EyeOff v-else class="w-4 h-4" />
                   </button>
                 </div>
-                <p v-if="errors.newPassword" class="mt-1 text-[11px] text-red-500 font-medium">
+                <p v-if="errors.newPassword" class="mt-1 text-xs text-red-500 font-medium">
                   {{ errors.newPassword }}
                 </p>
               </div>
 
               <!-- Xác nhận mật khẩu mới -->
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                <label class="block text-sm font-semibold text-slate-700 mb-1">
                   Nhập lại mật khẩu mới
                 </label>
                 <div class="relative rounded-xl">
@@ -543,7 +543,7 @@ const handleResetPassword = async () => {
                     <EyeOff v-else class="w-4 h-4" />
                   </button>
                 </div>
-                <p v-if="errors.confirmPassword" class="mt-1 text-[11px] text-red-500 font-medium">
+                <p v-if="errors.confirmPassword" class="mt-1 text-xs text-red-500 font-medium">
                   {{ errors.confirmPassword }}
                 </p>
               </div>

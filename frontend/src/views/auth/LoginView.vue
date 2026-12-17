@@ -193,7 +193,7 @@ const handleGoogleLogin = async () => {
           class="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-brand-orange transition px-3 py-1.5 rounded-full hover:bg-slate-100/60"
         >
           <Home class="w-3.5 h-3.5" />
-          <span>Về trang chủ</span>
+          <span class="whitespace-nowrap"><span class="hidden sm:inline">Về </span>Trang chủ</span>
           <ArrowRight class="w-3.5 h-3.5" />
         </router-link>
       </div>
@@ -232,7 +232,7 @@ const handleGoogleLogin = async () => {
           
           <!-- Card Header -->
           <div class="text-center mb-6">
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
+            <h1 class="text-xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
               Chào mừng <span class="text-teal-600">trở lại!</span>
             </h1>
             <p class="text-xs text-slate-500 mt-2 font-medium leading-relaxed">
@@ -293,7 +293,7 @@ const handleGoogleLogin = async () => {
             <div class="absolute inset-0 flex items-center">
               <div class="w-full border-t border-slate-200"></div>
             </div>
-            <span class="relative bg-white px-3 text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+            <span class="relative bg-white px-3 text-xs font-medium text-slate-400 uppercase tracking-wider">
               hoặc
             </span>
           </div>
@@ -302,7 +302,7 @@ const handleGoogleLogin = async () => {
           <form class="space-y-3.5" @submit.prevent="handleLogin">
             <!-- Email -->
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">
+              <label class="block text-sm font-semibold text-slate-700 mb-1">
                 Email
               </label>
               <div class="relative rounded-xl">
@@ -316,7 +316,7 @@ const handleGoogleLogin = async () => {
                   :class="errors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : 'border-slate-200 focus:border-brand-orange focus:ring-orange-100'"
                 />
               </div>
-              <p v-if="errors.email" class="mt-1 text-[11px] text-red-500 font-medium">
+              <p v-if="errors.email" class="mt-1 text-xs text-red-500 font-medium">
                 {{ errors.email }}
               </p>
             </div>
@@ -324,12 +324,12 @@ const handleGoogleLogin = async () => {
             <!-- Password -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label class="text-xs font-semibold text-slate-700">
+                <label class="text-sm font-semibold text-slate-700">
                   Mật khẩu
                 </label>
                 <router-link
                   to="/forgot-password"
-                  class="text-[11px] font-medium text-teal-600 hover:text-teal-700 hover:underline transition"
+                  class="text-sm font-medium text-teal-700 hover:text-teal-700 hover:underline transition"
                 >
                   Quên mật khẩu?
                 </router-link>
@@ -354,7 +354,7 @@ const handleGoogleLogin = async () => {
                   <Eye v-else class="w-4 h-4" />
                 </button>
               </div>
-              <p v-if="errors.password" class="mt-1 text-[11px] text-red-500 font-medium">
+              <p v-if="errors.password" class="mt-1 text-xs text-red-500 font-medium">
                 {{ errors.password }}
               </p>
             </div>
@@ -395,7 +395,7 @@ const handleGoogleLogin = async () => {
     </main>
 
     <!-- 3. FOOTER COPYRIGHT / PADDING -->
-    <footer class="relative z-10 w-full text-center py-4 text-[11px] text-slate-600/80">
+    <footer class="relative z-10 w-full text-center py-4 text-xs text-slate-600/80">
       © 2026 TripPlanner
     </footer>
   </div>

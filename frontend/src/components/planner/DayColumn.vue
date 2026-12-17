@@ -8,7 +8,7 @@ import { usePlannerStore } from '@/stores/plannerStore';
 import { useToastStore } from '@/stores/toast.store';
 import { useDebounce } from '@/composables/useDebounce';
 import { goongService } from '@/services/goong.service';
-import { calculateDistance } from '@/utils/distance.util';
+import { legStatus, roadLeg, roadSummary } from '@/services/routing.service';
 
 const props = defineProps<{
   day: TripDay;
@@ -26,35 +26,8 @@ const isDayActive = computed(() => plannerStore.selectedDayNumber === props.day.
 const dayColors = ['#10B981', '#3B82F6', '#8B5CF6', '#F59E0B', '#EC4899'];
 const dayColor = computed(() => dayColors[(props.day.dayNumber - 1) % dayColors.length]);
 
-// Distance calculations
-const getDistanceToNext = (index: number) => {
-  const places = props.day.places;
-  if (index >= places.length - 1) return null;
-  const cur = places[index];
-  const next = places[index + 1];
-  if (!cur.latitude || !cur.longitude || !next.latitude || !next.longitude) return null;
-  return calculateDistance(cur.latitude, cur.longitude, next.latitude, next.longitude);
-};
-
-const totalDayDistance = computed(() => {
-  const places = props.day.places;
-  if (places.length < 2) return null;
-  let km = 0;
-  let totalMinutes = 0;
-  for (let i = 0; i < places.length - 1; i++) {
-    const cur = places[i];
-    const next = places[i + 1];
-    if (cur.latitude && cur.longitude && next.latitude && next.longitude) {
-      const dist = calculateDistance(cur.latitude, cur.longitude, next.latitude, next.longitude);
-      km += dist.km;
-      totalMinutes += dist.isWalking
-        ? Math.max(2, Math.round((dist.km / 4.5) * 60))
-        : Math.max(3, Math.round((dist.km / 30) * 60));
-    }
-  }
-  const distLabel = km >= 1 ? `${km.toFixed(1)} km` : `${Math.round(km * 1000)} m`;
-  return km > 0 ? `${distLabel} · ~${totalMinutes} phút` : null;
-});
+const getDistanceToNext = (i:number) => roadLeg(props.day.places[i], props.day.places[i+1]);
+const totalDayDistance = computed(() => roadSummary(props.day.places,true));
 
 const handleOptimizeDay = async () => {
   if (isOptimizing.value || plannerStore.isReadOnly || props.day.places.length < 3) return;
@@ -66,8 +39,10 @@ const handleOptimizeDay = async () => {
         `Đã tối ưu lộ trình Ngày ${props.day.dayNumber}: giảm ${res.savedKm} km (${res.beforeKm} → ${res.afterKm} km)!`,
       );
     } else if (!plannerStore.lastError) {
-      toastStore.info(`Lộ trình Ngày ${props.day.dayNumber} hiện đã tối ưu sẵn (${res.beforeKm} km).`);
+      toastStore.info(`Chưa tìm thấy tuyến ô tô ngắn hơn cho ngày ${props.day.dayNumber}.`);
     }
+  } catch (err) {
+    toastStore.error(err instanceof Error ? err.message : "Không thể so sánh các tuyến đường.");
   } finally {
     isOptimizing.value = false;
   }
@@ -124,7 +99,7 @@ const handleAddPlaceDirectly = async (res: SearchPlaceResult) => {
     let tips = res.tips;
 
     // Lấy toạ độ GPS chuẩn từ Goong Detail nếu chưa có
-    if (res.fsqId && lat === 16.06 && lng === 108.22) {
+    if (res.fsqId && !Number.isFinite(lat)) {
       try {
         const details = await goongService.getPlaceDetails(res);
         if (details.latitude && details.longitude) {
@@ -139,6 +114,10 @@ const handleAddPlaceDirectly = async (res: SearchPlaceResult) => {
       }
     }
 
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      toastStore.error('Chưa xác định được tọa độ. Hãy chọn lại địa điểm.');
+      return;
+    }
     await plannerStore.addPlaceToDay(
       {
         placeName: res.placeName,
@@ -260,18 +239,20 @@ const formatDate = (dateStr: string) => {
 
             <!-- Distance Connector between this place and the next place -->
             <div
-              v-if="index < day.places.length - 1 && getDistanceToNext(index)"
+              v-if="index < day.places.length - 1"
               class="flex items-center justify-center py-0.5 relative my-1"
             >
               <div class="absolute inset-x-6 top-1/2 -translate-y-1/2 border-t border-dashed border-slate-300"></div>
               <div
-                class="relative z-10 px-2 py-0.5 bg-white/95 backdrop-blur-xs rounded-full border border-slate-200/90 shadow-2xs text-[10px] text-slate-600 font-semibold flex items-center gap-1.5 hover:border-brand-blue/50 transition cursor-default"
-                :title="'Khoảng cách đường đi: ' + getDistanceToNext(index)?.text + ' (' + getDistanceToNext(index)?.durationText + ')'"
+                class="relative z-10 px-2 py-0.5 bg-white/95 backdrop-blur-xs rounded-full border border-slate-200/90 shadow-2xs text-xs text-slate-600 font-semibold flex items-center gap-1.5 hover:border-brand-blue/50 transition cursor-default"
+                title="Quãng đường ô tô · Thời gian dự kiến"
               >
-                <span>{{ getDistanceToNext(index)?.isWalking ? '🚶' : '🚗' }}</span>
-                <span class="font-bold text-slate-800">{{ getDistanceToNext(index)?.text }}</span>
-                <span class="text-slate-300">·</span>
-                <span class="text-slate-500 text-[9px]">{{ getDistanceToNext(index)?.durationText }}</span>
+                <template v-if="getDistanceToNext(index)">
+                  <span>Ô tô</span>
+                  <strong>{{ getDistanceToNext(index)?.distanceText }}</strong>
+                  <span>· ~{{ getDistanceToNext(index)?.durationText }}</span>
+                </template>
+                <span v-else>{{ legStatus(day.places[index], day.places[index + 1]) }}</span>
               </div>
             </div>
           </div>
@@ -286,10 +267,10 @@ const formatDate = (dateStr: string) => {
         @click="!plannerStore.isReadOnly && openInlineSearch()"
       >
         <Search v-if="!plannerStore.isReadOnly" class="w-5 h-5 mb-1 group-hover:scale-110 text-brand-blue transition" />
-        <span class="text-[11px] font-bold text-slate-700" :class="plannerStore.isReadOnly ? '' : 'group-hover:text-brand-blue'">
+        <span class="text-xs font-bold text-slate-700" :class="plannerStore.isReadOnly ? '' : 'group-hover:text-brand-blue'">
           {{ plannerStore.isReadOnly ? `Ngày ${day.dayNumber} chưa có địa điểm` : `Tìm & thêm địa điểm vào Ngày ${day.dayNumber}` }}
         </span>
-        <span v-if="!plannerStore.isReadOnly" class="text-[9px] text-slate-400 mt-0.5">hoặc kéo từ kho lưu tạm bên trái</span>
+        <span v-if="!plannerStore.isReadOnly" class="text-xs text-slate-400 mt-0.5">hoặc kéo từ kho lưu tạm bên trái</span>
       </div>
 
       <!-- Inline Search Panel inside Day Column -->
@@ -298,7 +279,7 @@ const formatDate = (dateStr: string) => {
         class="bg-white rounded-2xl p-2.5 border border-brand-blue/40 shadow-md transition-all space-y-2"
       >
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-extrabold text-slate-700 flex items-center gap-1">
+          <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1">
             <Sparkles class="w-3 h-3 text-brand-blue" />
             <span>Thêm vào Ngày {{ day.dayNumber }} (Goong)</span>
           </span>
@@ -358,10 +339,10 @@ const formatDate = (dateStr: string) => {
               </div>
 
               <div class="min-w-0 flex-1">
-                <p class="text-[11px] font-bold text-slate-800 truncate group-hover:text-brand-blue">
+                <p class="text-xs font-bold text-slate-800 truncate group-hover:text-brand-blue">
                   {{ res.placeName }}
                 </p>
-                <p class="text-[9px] text-slate-400 truncate">
+                <p class="text-xs text-slate-400 truncate">
                   {{ res.formattedAddress }}
                 </p>
               </div>
@@ -369,7 +350,7 @@ const formatDate = (dateStr: string) => {
 
             <button
               type="button"
-              class="px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition shadow-2xs flex-shrink-0"
+              class="px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition shadow-2xs flex-shrink-0"
               :class="recentlyAddedId === res.id
                 ? 'bg-emerald-500 text-white'
                 : addingPlaceId === res.id
@@ -385,7 +366,7 @@ const formatDate = (dateStr: string) => {
           </div>
         </div>
 
-        <p v-else-if="searchQuery && !isSearching" class="text-[10px] text-slate-400 text-center py-2">
+        <p v-else-if="searchQuery && !isSearching" class="text-xs text-slate-400 text-center py-2">
           Không tìm thấy địa điểm phù hợp
         </p>
       </div>
@@ -415,8 +396,8 @@ const formatDate = (dateStr: string) => {
 .day-title { font-size:14px; line-height:21px; font-weight:800; white-space:nowrap; }
 .day-dot { width:9px; height:9px; border-radius:50%; flex:none; }
 .day-date { font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
-.day-active { font-size:10px; line-height:18px; padding:0 7px; border-radius:12px; background:#e0f2fe; color:#0369a1; font-weight:700; }
-.day-stats { margin-top:4px; font-size:11px; line-height:17px; font-weight:500; }
+.day-active { font-size: 12px; line-height:18px; padding:0 7px; border-radius:12px; background:#e0f2fe; color:#0369a1; font-weight:700; }
+.day-stats { margin-top:4px; font-size: 12px; line-height:17px; font-weight:500; }
 .day-stats > span { white-space:nowrap; }
 .day-estimate { gap:4px; }
 .day-actions { gap:6px; flex:none; }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatTravelDates } from '@/utils/trip-date';
 import AiPlanner from '@/components/trips/AiPlanner.vue'
 import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -34,7 +35,7 @@ import {
   Eye,
   Copy,
   Package,
-  Radio,
+
 } from 'lucide-vue-next';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1';
@@ -55,14 +56,7 @@ const isCloningTrip = ref(false);
 let tripEventSource: EventSource | null = null;
 let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-const formatDate = (d?: string) => {
-  if (!d) return '';
-  try {
-    return new Date(d).toLocaleDateString('vi-VN');
-  } catch {
-    return d;
-  }
-};
+
 
 const disconnectTripStream = () => {
   if (syncDebounceTimer) {
@@ -151,7 +145,7 @@ const loadTripData = async (id: string) => {
       plannerStore.initTrip(meta, itineraryData);
       tripDestination.value = meta.destination || '';
       if (meta.start_date && meta.end_date) {
-        tripDateRange.value = `${formatDate(meta.start_date)} - ${formatDate(meta.end_date)}`;
+        tripDateRange.value = formatTravelDates(meta.start_date, meta.end_date);
       }
       connectTripStream(id);
       return;
@@ -166,14 +160,14 @@ const loadTripData = async (id: string) => {
       );
       tripDestination.value = publicTrip.destination || '';
       if (publicTrip.start_date && publicTrip.end_date) {
-        tripDateRange.value = `${formatDate(publicTrip.start_date)} - ${formatDate(publicTrip.end_date)}`;
+        tripDateRange.value = formatTravelDates(publicTrip.start_date, publicTrip.end_date);
       }
       connectTripStream(id);
     } else if (tripData) {
       plannerStore.initTrip(tripData, null);
       tripDestination.value = tripData.destination || '';
       if (tripData.start_date && tripData.end_date) {
-        tripDateRange.value = `${formatDate(tripData.start_date)} - ${formatDate(tripData.end_date)}`;
+        tripDateRange.value = formatTravelDates(tripData.start_date, tripData.end_date);
       }
     }
   } catch (err) {
@@ -249,9 +243,10 @@ const handleExportPdf = async () => {
         checklistService.getChecklists(plannerStore.tripId),
       ]);
       if (mRes.status === 'fulfilled' && mRes.value) {
-        if (mRes.value.owner?.full_name) memberNames.push(`${mRes.value.owner.full_name} (Owner)`);
+        if (mRes.value.owner?.full_name) memberNames.push(`${mRes.value.owner.full_name} (Chủ chuyến)`);
         for (const m of mRes.value.members || []) {
-          if (m.user?.full_name) memberNames.push(`${m.user.full_name} (${m.role})`);
+          if (m.user_id && m.user_id === mRes.value.owner?.id) continue;
+          if (m.user?.full_name) memberNames.push(`${m.user.full_name} (${m.role === 'EDITOR' ? 'Chỉnh sửa' : 'Chỉ xem'})`);
         }
       }
       if (cRes.status === 'fulfilled' && Array.isArray(cRes.value)) {
@@ -358,8 +353,8 @@ const stopDragRight = () => {
 
 <template>
   <Teleport to="body">
-    <dialog ref="aiDialog" class="m-auto w-[min(94vw,700px)] max-h-[90dvh] rounded-3xl bg-[#fffef6] backdrop:bg-slate-900/40" @close="showAi=false">
-      <div class="flex items-center justify-between px-6 pt-5 font-bold text-teal-900">
+    <dialog ref="aiDialog" class="m-auto w-[min(94vw,700px)] max-h-[90dvh] rounded-3xl bg-white backdrop:bg-slate-900/40" @close="showAi=false">
+      <div class="flex items-center justify-between px-6 pt-5 font-bold text-xl text-slate-900">
         <h2>Trợ lý AI</h2>
         <button type="button" aria-label="Đóng" class="cursor-pointer text-xl" @click="aiDialog?.close()">×</button>
       </div>
@@ -400,37 +395,38 @@ const stopDragRight = () => {
           <Search class="w-3 h-3 opacity-70" />
         </button>
 
-        <div class="min-w-0 pl-1">
+        <div class="trip-identity min-w-0 pl-1 space-y-1">
           <div class="flex items-center gap-2">
-            <h1 class="text-base font-bold tracking-tight text-slate-900 truncate max-w-full lg:max-w-xs">
+            <h1 :title="plannerStore.tripTitle" class="text-base sm:text-lg leading-tight font-bold tracking-tight text-slate-900 truncate max-w-full lg:max-w-xs">
               {{ plannerStore.tripTitle || 'Lịch trình chuyến đi' }}
             </h1>
             <span
               v-if="liveConnected"
-              class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold flex-shrink-0"
+              class="live-tag hidden xl:inline-flex items-center gap-1.5 text-teal-700 text-xs font-medium flex-shrink-0"
               title="Đang đồng bộ trực tiếp với cộng tác viên"
             >
-              <Radio class="w-2.5 h-2.5 animate-pulse" />
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               <span>Trực tiếp</span>
             </span>
             <span
               v-if="plannerStore.isReadOnly"
-              class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold inline-flex items-center gap-1 flex-shrink-0"
+              class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold inline-flex items-center gap-1 flex-shrink-0"
               title="Bạn đang xem ở chế độ chỉ đọc (Viewer)"
             >
               <Eye class="w-3 h-3" />
               <span>Chỉ xem</span>
             </span>
           </div>
-          <div class="hidden sm:flex items-center gap-2 text-xs text-slate-600 font-medium truncate">
-            <span class="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-              <MapPin class="w-3 h-3" />
-              {{ tripDestination || 'Việt Nam' }}
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 font-medium">
+            <span class="inline-flex min-w-0 items-center gap-1 text-teal-700 font-semibold">
+              <MapPin class="w-3.5 h-3.5 shrink-0" />
+              <span class="truncate">{{ tripDestination || 'Việt Nam' }}</span>
             </span>
-            <span class="text-slate-300">•</span>
-            <span class="inline-flex items-center gap-1">
-              <CalendarDays class="w-3 h-3 text-brand-blue" />
-              {{ tripDateRange || 'Chưa chọn ngày' }} ({{ plannerStore.days.length }} ngày)
+            <span class="hidden sm:block h-3 border-l border-slate-300"></span>
+            <span class="inline-flex shrink-0 items-center gap-1">
+              <CalendarDays class="w-3.5 h-3.5 text-slate-500" />
+              {{ tripDateRange || 'Chưa chọn ngày' }}
+              <span v-if="plannerStore.days.length" class="hidden sm:inline">· {{ plannerStore.days.length }} ngày</span>
             </span>
           </div>
         </div>
@@ -648,6 +644,20 @@ const stopDragRight = () => {
 </template>
 
 <style scoped>
+.planner-tools {
+  background-image:linear-gradient(100deg,#ecfbf8 0%,transparent 53%,#eff8ff);
+  border-bottom-color:#c7e6e2;
+}
+.trip-identity { padding-left:13px; position:relative; }
+.trip-identity::before {
+  content:''; position:absolute; inset:3px auto 3px 0; width:3px;
+  border-radius:6px; background:linear-gradient(#0f766e,#2dd4bf);
+}
+.live-tag { padding:3px 8px; background:#d5f5e9; border-radius:8px; }
+:global(html.dark .planner-tools) { background-image:none; }
+:global(html.dark .live-tag) { color:#99f6e4; background:#124545; }
+@media(max-width:480px) { .trip-identity { padding-left:8px; } }
+
 .planner-tools button {
   min-height: 36px;
   border-radius: 12px;

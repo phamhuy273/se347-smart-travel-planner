@@ -167,7 +167,7 @@ const onDeleteTrip = async (trip: Trip) => {
 
 <template>
   <section class="mx-auto w-full max-w-7xl sm:px-2 sm:py-2 lg:px-4 space-y-5">
-    <div class="bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 space-y-5">
+    <div class="workspace-panel bg-white/90 backdrop-blur-md border p-4 sm:p-6 space-y-5">
       <!-- Top Header -->
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -186,7 +186,7 @@ const onDeleteTrip = async (trip: Trip) => {
             <input
               v-model="query"
               type="text"
-              placeholder="Tìm tên hoặc điểm đến..."
+              placeholder="Tên hoặc điểm đến"
               aria-label="Tìm tên chuyến đi"
               class="w-full pl-9 pr-8 toolbar-field bg-slate-50 transition"
             />
@@ -264,7 +264,7 @@ const onDeleteTrip = async (trip: Trip) => {
       <!-- Rich Empty States -->
       <div
         v-else-if="visibleTrips.length === 0"
-        class="py-14 px-4 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 text-center space-y-3"
+        class="py-10 px-4 rounded-2xl border border-slate-100 bg-slate-50/50 text-center space-y-3"
       >
         <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
           <MapIcon class="w-6 h-6" />
@@ -281,7 +281,7 @@ const onDeleteTrip = async (trip: Trip) => {
                 : 'Bạn chưa có chuyến đi nào'
             }}
           </h2>
-          <p class="text-xs text-slate-500 max-w-md mx-auto">
+          <p class="text-sm text-slate-600 max-w-md mx-auto">
             {{
               query
                 ? 'Thử đổi từ khóa tìm kiếm hoặc chuyển sang tab Tất cả.'
@@ -289,7 +289,7 @@ const onDeleteTrip = async (trip: Trip) => {
                 ? 'Mở Khám phá để lưu lịch trình từ cộng đồng TripPlanner.'
                 : activeTab === 'Được mời'
                 ? 'Khi bạn bè gửi link mời hoặc thêm email của bạn vào chuyến đi, hành trình sẽ hiện tại đây.'
-                : 'Bắt đầu tạo hành trình mới với bản đồ tương tác, kéo-thả địa điểm và checklist hành lý.'
+                : 'Chọn “Tạo chuyến đi” để tự lên lịch hoặc nhờ trợ lý AI gợi ý hành trình.'
             }}
           </p>
         </div>
@@ -303,15 +303,6 @@ const onDeleteTrip = async (trip: Trip) => {
             <Compass class="w-3.5 h-3.5" />
             <span>Đi tới Khám phá</span>
             <ArrowRight class="w-3.5 h-3.5" />
-          </button>
-          <button
-            v-else-if="activeTab !== 'Được mời' && !query"
-            type="button"
-            class="px-4 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
-            @click="createModalOpen = true"
-          >
-            <Plus class="w-4 h-4" />
-            <span>Tạo chuyến đi đầu tiên</span>
           </button>
         </div>
       </div>

@@ -154,7 +154,7 @@ const handleLogout = async () => {
             <Bell class="w-4 h-4" />
             <span
               v-if="notificationStore.unreadCount > 0"
-              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-brand-orange text-white text-[10px] font-extrabold rounded-full ring-2 ring-white flex items-center justify-center"
+              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-brand-orange text-white text-xs font-extrabold rounded-full ring-2 ring-white flex items-center justify-center"
             >
               {{ notificationStore.unreadCount > 9 ? '9+' : notificationStore.unreadCount }}
             </span>
@@ -171,7 +171,7 @@ const handleLogout = async () => {
               <button
                 v-if="notificationStore.unreadCount > 0"
                 type="button"
-                class="text-[11px] font-semibold text-teal-600 hover:underline flex items-center gap-1 cursor-pointer"
+                class="text-xs font-semibold text-teal-600 hover:underline flex items-center gap-1 cursor-pointer"
                 @click="notificationStore.markAllRead()"
               >
                 <CheckCheck class="w-3.5 h-3.5" />

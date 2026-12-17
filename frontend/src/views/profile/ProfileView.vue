@@ -151,7 +151,7 @@ const handleChangePassword = async () => {
 
 <template>
   <section class="max-w-4xl mx-auto w-full pb-8 space-y-5">
-    <div class="bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6">
+    <div class="workspace-panel bg-white/90 backdrop-blur-md border p-4 sm:p-6">
       <div class="flex flex-col sm:flex-row sm:items-center gap-5 pb-6 border-b border-slate-100">
         <div class="relative w-20 h-20 flex-shrink-0">
           <img
@@ -188,7 +188,7 @@ const handleChangePassword = async () => {
         <div>
           <h1 class="page-heading">Hồ sơ cá nhân</h1>
           <p class="text-[13px] text-slate-600 mt-1">Cập nhật thông tin hiển thị và mật khẩu của bạn.</p>
-          <div class="inline-flex items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium">
+          <div v-if="authStore.user?.email" class="inline-flex max-w-full break-all items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
             <Mail class="w-3 h-3" />
             <span>{{ authStore.user?.email }}</span>
           </div>
@@ -208,7 +208,7 @@ const handleChangePassword = async () => {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Họ và tên <span class="text-red-500">*</span></label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Họ và tên <span class="text-red-500">*</span></label>
             <div class="relative">
               <User class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -222,7 +222,7 @@ const handleChangePassword = async () => {
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại</label>
             <div class="relative">
               <Phone class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -237,7 +237,7 @@ const handleChangePassword = async () => {
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1.5">Tiểu sử ngắn (Bio)</label>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Giới thiệu ngắn</label>
           <textarea
             v-model="profileForm.bio"
             rows="3"
@@ -262,14 +262,14 @@ const handleChangePassword = async () => {
     </div>
 
     <!-- Change Password Card -->
-    <div class="bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6">
+    <div class="workspace-panel bg-white/90 backdrop-blur-md border p-4 sm:p-6">
       <div class="flex items-center gap-2.5 pb-4 border-b border-slate-100">
         <div class="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
           <Lock class="w-4 h-4" />
         </div>
         <div>
           <h2 class="text-lg font-bold text-slate-900">Đổi mật khẩu</h2>
-          <p class="text-[11px] text-slate-500">Bảo vệ tài khoản bằng mật khẩu mạnh gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
+          <p class="text-xs text-slate-500">Bảo vệ tài khoản bằng mật khẩu mạnh gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
         </div>
       </div>
 
@@ -285,7 +285,7 @@ const handleChangePassword = async () => {
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Mật khẩu hiện tại</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Mật khẩu hiện tại</label>
             <div class="relative">
               <input
                 v-model="passwordForm.current_password"
@@ -305,7 +305,7 @@ const handleChangePassword = async () => {
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Mật khẩu mới</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Mật khẩu mới</label>
             <div class="relative">
               <input
                 v-model="passwordForm.new_password"
@@ -325,7 +325,7 @@ const handleChangePassword = async () => {
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Xác nhận mật khẩu mới</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Xác nhận mật khẩu mới</label>
             <div class="relative">
               <input
                 v-model="passwordForm.confirm_password"

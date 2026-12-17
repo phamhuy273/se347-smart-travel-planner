@@ -19,7 +19,8 @@ import {
 } from 'lucide-vue-next';
 import type { PlaceItem, PlaceCategory } from '@/types/planner.type';
 import { usePlannerStore } from '@/stores/plannerStore';
-import { goongService } from '@/services/goong.service';
+import { tourismCredit } from '@/services/verifiedPlacePhotos';
+import { goongService, isPlacePhoto, knownPhotos } from '@/services/goong.service';
 
 const props = defineProps<{
   place: PlaceItem | null;
@@ -36,35 +37,44 @@ const richData = ref<Partial<PlaceItem>>({});
 const isLoading = ref(false);
 const isCopied = ref(false);
 
-// Load rich details when place changes
-watch(
-  () => props.place,
-  async (newPlace) => {
-    activePhotoIndex.value = 0;
-    if (!newPlace) {
-      richData.value = {};
-      return;
-    }
-
-    isLoading.value = true;
-    try {
-      richData.value = await goongService.getPlaceDetails(newPlace);
-    } finally {
-      isLoading.value = false;
-    }
-  },
-  { immediate: true }
-);
-
-const allPhotos = computed(() => {
-  if (richData.value.photos && richData.value.photos.length > 0) {
-    return richData.value.photos;
+const labels: Record<PlaceCategory,string> = {
+  ATTRACTION: 'Điểm tham quan', SIGHTSEEING: 'Điểm tham quan', RESTAURANT: 'Nhà hàng',
+  FOOD: 'Ẩm thực', TRANSPORT: 'Giao thông', HOTEL: 'Lưu trú', OTHER: 'Địa điểm',
+};
+const failedPhotos = ref<string[]>([]);
+watch(() => props.place, async (place, _, onCleanup) => {
+  let stale = false;
+  onCleanup(() => { stale = true; });
+  activePhotoIndex.value = 0;
+  failedPhotos.value = [];
+  richData.value = {};
+  isCopied.value = false;
+  isLoading.value = !!place;
+  if (!place) return;
+  try {
+    const info = await goongService.getPlaceDetails(place);
+    if (!stale) richData.value = info;
+  } finally {
+    if (!stale) isLoading.value = false;
   }
-  if (props.place?.thumbnailUrl) {
-    return [props.place.thumbnailUrl];
-  }
-  return ['https://images.unsplash.com/photo-1528127269322-539801943592?w=800'];
+}, { immediate:true });
+
+const exactAddress = computed(() => props.place?.formattedAddress?.trim() || richData.value.formattedAddress?.trim());
+const address = computed(() => exactAddress.value || richData.value.nearbyAddress);
+const allPhotos = computed(() => [...new Set([...(props.place ? knownPhotos(props.place) : []), ...(richData.value.photos ?? props.place?.photos ?? []), props.place?.thumbnailUrl])]
+  .filter(isPlacePhoto).filter(url => !failedPhotos.value.includes(url)));
+const imageCredit = computed(() => {
+  const url = allPhotos.value[activePhotoIndex.value];
+  if (!url) return;
+  if (!url.includes('/wikipedia/commons/')) return tourismCredit(url);
+  const path = url.split('?')[0].split('/');
+  const file = path[path.length - (url.includes('/thumb/') ? 2 : 1)];
+  return file ? 'https://commons.wikimedia.org/wiki/File:' + file : undefined;
 });
+function hideBrokenPhoto(event: Event) {
+  failedPhotos.value.push((event.target as HTMLImageElement).getAttribute('src') || '');
+  activePhotoIndex.value = 0;
+}
 
 const nextPhoto = () => {
   if (allPhotos.value.length <= 1) return;
@@ -79,14 +89,16 @@ const prevPhoto = () => {
 const openGoogleMaps = () => {
   if (!props.place) return;
   const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    props.place.placeName + ' ' + (props.place.formattedAddress || '')
+    Number.isFinite(richData.value.latitude ?? props.place.latitude)
+      ? [richData.value.latitude ?? props.place.latitude, richData.value.longitude ?? props.place.longitude].join(',')
+      : [props.place.placeName, address.value].filter(Boolean).join(' ')
   )}`;
   window.open(url, '_blank');
 };
 
 const copyAddress = async () => {
-  if (!props.place?.formattedAddress) return;
-  await navigator.clipboard.writeText(props.place.formattedAddress);
+  if (!address.value) return;
+  await navigator.clipboard.writeText(address.value);
   isCopied.value = true;
   setTimeout(() => (isCopied.value = false), 2000);
 };
@@ -113,16 +125,20 @@ const handleRemove = () => {
       class="fixed right-0 top-0 bottom-0 z-40 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden"
     >
       <!-- Top Image Carousel -->
-      <div class="relative h-56 bg-slate-900 flex-shrink-0 group">
+      <div class="relative flex-shrink-0 group" :class="allPhotos.length ? 'h-56 bg-slate-900' : 'h-16 bg-slate-50'">
         <img
-          :src="allPhotos[activePhotoIndex]"
+          v-if="allPhotos.length" @error="hideBrokenPhoto" :src="allPhotos[activePhotoIndex]"
           :alt="place.placeName"
           class="w-full h-full object-cover transition-opacity duration-300"
         />
 
-        <!-- Gradient Overlay -->
-        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30 pointer-events-none"></div>
+        <div v-if="!allPhotos.length" class="flex h-full items-center gap-2 px-5 text-sm text-slate-600">
+          <MapPin :size="18" /> {{ isLoading ? 'Đang tải thông tin…' : 'Chưa có ảnh địa điểm này' }}
+        </div>
+        <div v-if="allPhotos.length" class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30 pointer-events-none"></div>
 
+        <a v-if="imageCredit" :href="imageCredit" target="_blank" rel="noopener noreferrer"
+          class="absolute right-3 bottom-3 text-white text-xs hover:underline">{{ imageCredit.includes('dalat.geic.vn') ? 'Lâm Đồng Du lịch 360°' : 'Wikimedia Commons' }} ↗</a>
         <!-- Close Button (X) -->
         <button
           type="button"
@@ -164,13 +180,13 @@ const handleRemove = () => {
         </div>
 
         <!-- Top Left: Rating Badge -->
-        <div class="absolute bottom-3 left-4 flex items-center gap-2 z-10">
+        <div v-if="richData.rating" class="absolute bottom-3 left-4 flex items-center gap-2 z-10">
           <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 shadow-md">
             <Star class="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
-            <span>{{ richData.rating || 4.8 }}</span>
+            <span>{{ richData.rating }}</span>
           </span>
-          <span class="text-xs font-semibold text-white/90 drop-shadow-sm">
-            ({{ (richData.reviewCount || 2400).toLocaleString() }} đánh giá)
+          <span v-if="richData.reviewCount" class="text-xs font-semibold text-white/90 drop-shadow-sm">
+            ({{ richData.reviewCount.toLocaleString() }} đánh giá)
           </span>
         </div>
       </div>
@@ -184,16 +200,16 @@ const handleRemove = () => {
           </h2>
           <p class="text-xs text-brand-blue font-bold mt-1 flex items-center gap-1">
             <span class="inline-block w-2 h-2 rounded-full bg-brand-blue"></span>
-            <span>{{ place.category || 'Địa điểm du lịch' }}</span>
+            <span>{{ labels[place.category] || 'Địa điểm' }}</span>
           </p>
         </div>
 
         <!-- Open Hours Status -->
-        <div class="flex items-center gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
+        <div v-if="richData.hoursDescription" class="flex items-center gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
           <Clock class="w-4 h-4 text-emerald-600 flex-shrink-0" />
           <div class="min-w-0">
             <p class="font-bold text-slate-800">
-              <span class="text-emerald-600 font-black">Đang mở cửa</span> • {{ richData.hoursDescription || '07:30 - 21:30' }}
+              Giờ mở cửa · {{ richData.hoursDescription }}
             </p>
           </div>
         </div>
@@ -202,14 +218,15 @@ const handleRemove = () => {
         <div class="flex items-start gap-2.5 text-xs text-slate-600">
           <MapPin class="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
           <div class="flex-1 min-w-0">
-            <p class="leading-relaxed">{{ place.formattedAddress || 'Đà Nẵng, Việt Nam' }}</p>
-            <button
+            <p class="leading-relaxed"><span v-if="!exactAddress && address" class="block text-slate-500">Khu vực theo tọa độ</span>
+              {{ address || (isLoading ? 'Đang tra cứu địa chỉ…' : 'Chưa có địa chỉ chi tiết') }}</p>
+            <button v-if="address"
               type="button"
-              class="text-[11px] text-brand-blue font-bold hover:underline mt-0.5 flex items-center gap-1"
+              class="text-xs text-brand-blue font-bold hover:underline mt-0.5 flex items-center gap-1"
               @click="copyAddress"
             >
               <Check v-if="isCopied" class="w-3 h-3 text-emerald-600" />
-              <span>{{ isCopied ? 'Đã sao chép địa chỉ!' : 'Sao chép địa chỉ' }}</span>
+              <span>{{ isCopied ? 'Đã sao chép địa chỉ!' : 'Sao chép vị trí' }}</span>
             </button>
           </div>
         </div>
@@ -230,14 +247,14 @@ const handleRemove = () => {
         </div>
 
         <!-- Highlights & Description -->
-        <div class="pt-2 border-t border-slate-100">
+        <div v-if="richData.description" class="pt-2 border-t border-slate-100">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
               Giới thiệu & Điểm nổi bật
             </h3>
             <span
               v-if="richData.website?.includes('wikipedia.org')"
-              class="text-[9px] font-semibold text-sky-700 bg-sky-50 border border-sky-200/60 px-1.5 py-0.5 rounded flex items-center gap-1"
+              class="text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200/60 px-1.5 py-0.5 rounded flex items-center gap-1"
             >
               <span>Nguồn: Wikipedia</span>
             </span>

@@ -100,7 +100,7 @@ onMounted(() => {
           class="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-brand-orange transition px-3 py-1.5 rounded-full hover:bg-slate-100/60"
         >
           <Home class="w-3.5 h-3.5" />
-          <span>Về trang chủ</span>
+          <span class="whitespace-nowrap"><span class="hidden sm:inline">Về </span>Trang chủ</span>
         </router-link>
       </div>
     </header>
@@ -164,7 +164,7 @@ onMounted(() => {
               v-if="userEmail"
               type="button"
               :disabled="isResending"
-              class="w-full py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 transition text-xs font-semibold text-slate-700 flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-60"
+              class="w-full py-2.5 px-4 rounded-full border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 transition text-sm font-semibold text-slate-700 flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] cursor-pointer disabled:opacity-60"
               @click="handleResend"
             >
               <Mail class="w-4 h-4 text-slate-500" />
@@ -185,7 +185,7 @@ onMounted(() => {
     </main>
 
     <!-- Footer -->
-    <footer class="relative z-10 w-full text-center py-3 text-[11px] text-slate-600/80">
+    <footer class="relative z-10 w-full text-center py-3 text-xs text-slate-600/80">
       © 2026 TripPlanner
     </footer>
   </div>

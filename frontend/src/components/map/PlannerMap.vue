@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { cardPhotos, isPlacePhoto, lookupPlaceMedia } from '@/services/goong.service';
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { usePlannerStore } from '@/stores/plannerStore';
 import { useToastStore } from '@/stores/toast.store';
-import { calculateDistance } from '@/utils/distance.util';
+import { drivingRouteVersion, roadLeg, roadSummary } from '@/services/routing.service';
 import { Maximize2, ExternalLink, Check, AlertCircle, Settings, X, Layers, Route } from 'lucide-vue-next';
 
 export interface WorldPin {
@@ -184,26 +185,14 @@ onUnmounted(() => {
 });
 
 // Computed: Total route distance for currently shown day
-const totalDayDistance = computed(() => {
-  const places = plannerStore.allMapPlaces;
-  if (places.length < 2) return null;
-  let totalKm = 0;
-  for (let i = 0; i < places.length - 1; i++) {
-    const p1 = places[i];
-    const p2 = places[i + 1];
-    if (p1.dayNumber && p2.dayNumber && p1.dayNumber === p2.dayNumber) {
-      const d = calculateDistance(p1.latitude, p1.longitude, p2.latitude, p2.longitude);
-      totalKm += d.km;
-    }
-  }
-  return totalKm > 0 ? `${totalKm.toFixed(1)} km` : null;
-});
+const hasPosition = (p: {latitude:number;longitude:number}) =>
+  Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude)<=90 && Math.abs(p.longitude)<=180;
+const totalDayDistance = computed(() => roadSummary(plannerStore.allMapPlaces));
 
-// ─── High Performance Marker Reconciliation (Diffing O(N)) ──────────────────
 const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
   if (!map) return;
 
-  const places = plannerStore.allMapPlaces;
+  const places = plannerStore.allMapPlaces.filter(hasPosition);
   const currentPlaceIds = new Set(places.map((p) => p.id));
 
   // 1. Remove obsolete markers
@@ -215,9 +204,10 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
   }
 
   // 2. Add or Update markers
-  const dayCoordinates: Record<number, { coords: [number, number][]; color: string }> = {};
+  const dayCoordinates: Record<number, { coords: [number, number][][]; color: string }> = {};
 
-  places.forEach((place, index) => {
+  plannerStore.allMapPlaces.forEach((place, index) => {
+    if (!hasPosition(place)) return;
     const lngLat: [number, number] = [place.longitude, place.latitude];
 
     if (place.dayNumber) {
@@ -227,7 +217,11 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
           color: place.dayColor || '#3B82F6',
         };
       }
-      dayCoordinates[place.dayNumber].coords.push(lngLat);
+      const previous = plannerStore.allMapPlaces[index-1];
+      if (previous?.dayNumber === place.dayNumber) {
+        const leg = roadLeg(previous, place);
+        if (leg) dayCoordinates[place.dayNumber].coords.push(leg.coordinates);
+      }
     }
 
     const isSelected = plannerStore.activePlaceId === place.id;
@@ -274,10 +268,29 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
 
       const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setHTML(`
         <div style="font-family: sans-serif; padding: 2px;">
-          <h4 style="font-weight: 700; font-size: 12px; margin: 0 0 2px 0; color: #0F172A;">${place.placeName}</h4>
-          <p style="font-size: 10px; color: #64748B; margin: 0;">${place.formattedAddress || ''}</p>
+          <h4 style="font-weight: 700; font-size: 12px; margin: 0 0 2px 0; color: #0F172A;">${escapeHtml(place.placeName)}</h4>
+          <p style="font-size: 10px; color: #64748B; margin: 0;">${escapeHtml(place.formattedAddress || '')}</p>
         </div>
       `);
+
+      popup.on('open', async () => {
+        const candidates = [...cardPhotos(place), place.thumbnailUrl, ...(place.photos || [])].filter(isPlacePhoto);
+        if (!candidates.length && ['ATTRACTION', 'SIGHTSEEING'].includes(place.category)) {
+          candidates.push(...(await lookupPlaceMedia(place)).photos);
+        }
+        const body = popup.getElement()?.querySelector('.maplibregl-popup-content');
+        if (!body || body.querySelector('img') || !candidates.length) return;
+        const image = new Image();
+        image.alt = place.placeName;
+        image.style.cssText = 'width:190px;height:98px;object-fit:cover;border-radius:8px;margin-bottom:6px';
+        image.onerror = () => {
+          const next = candidates.shift();
+          if (next) image.src = next;
+          else image.remove();
+        };
+        image.src = candidates.shift()!;
+        body.prepend(image);
+      });
 
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat(lngLat)
@@ -301,16 +314,17 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
   distanceMarkers.forEach((m) => m.remove());
   distanceMarkers = [];
 
-  if (places.length >= 2) {
+  if (plannerStore.allMapPlaces.length >= 2) {
+    const places = plannerStore.allMapPlaces;
     for (let i = 0; i < places.length - 1; i++) {
       const p1 = places[i];
       const p2 = places[i + 1];
 
       // Chỉ nối khoảng cách nếu 2 điểm cùng 1 ngày
       if (p1.dayNumber && p2.dayNumber && p1.dayNumber === p2.dayNumber) {
-        const dist = calculateDistance(p1.latitude, p1.longitude, p2.latitude, p2.longitude);
-        const midLng = (p1.longitude + p2.longitude) / 2;
-        const midLat = (p1.latitude + p2.latitude) / 2;
+        const dist = roadLeg(p1, p2);
+        if (!dist) continue;
+        const [midLng, midLat] = dist.midpoint;
 
         const badgeEl = document.createElement('div');
         badgeEl.className = 'distance-map-badge select-none pointer-events-none';
@@ -329,7 +343,7 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
           white-space: nowrap;
           backdrop-filter: blur(4px);
         `;
-        badgeEl.innerHTML = `<span>${dist.isWalking ? '🚶' : '🚗'}</span><span>${dist.text}</span>`;
+        badgeEl.innerHTML = `<span>🚗</span><span>${dist.distanceText}</span>`;
 
         const distMarker = new maplibregl.Marker({ element: badgeEl })
           .setLngLat([midLng, midLat])
@@ -359,10 +373,12 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
   }
 };
 
-const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, number][]; color: string }>) => {
+const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, number][][]; color: string }>) => {
   if (!map) return;
 
-  for (let dayNum = 1; dayNum <= 10; dayNum++) {
+  const dayNumbers = new Set([...Object.keys(dayCoordinates).map(Number),
+    ...(map.getStyle().layers ?? []).filter(l => l.id.startsWith('route-layer-day-')).map(l => Number(l.id.split('-').pop()))]);
+  for (const dayNum of dayNumbers) {
     const sourceId = `route-source-day-${dayNum}`;
     const layerId = `route-layer-day-${dayNum}`;
     const dayData = dayCoordinates[dayNum];
@@ -371,15 +387,15 @@ const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, num
       type: 'Feature',
       properties: {},
       geometry: {
-        type: 'LineString',
-        coordinates: dayData && dayData.coords.length >= 2 ? dayData.coords : [],
+        type: 'MultiLineString',
+        coordinates: dayData && dayData.coords.length > 0 ? dayData.coords : [],
       },
     };
 
     const existingSource = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
     if (existingSource) {
       existingSource.setData(geojsonData);
-    } else if (dayData && dayData.coords.length >= 2) {
+    } else if (dayData && dayData.coords.length > 0) {
       map.addSource(sourceId, {
         type: 'geojson',
         data: geojsonData,
@@ -397,7 +413,7 @@ const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, num
           'line-color': dayData.color,
           'line-width': 3.5,
           'line-opacity': 0.85,
-          'line-dasharray': [2, 1.5],
+
         },
       });
     }
@@ -406,7 +422,7 @@ const updateRouteLayers = (dayCoordinates: Record<number, { coords: [number, num
 
 const fitAllMarkers = () => {
   if (!map) return;
-  const places = plannerStore.allMapPlaces;
+  const places = plannerStore.allMapPlaces.filter(hasPosition);
   if (places.length === 0) return;
   if (places.length === 1) {
     map.flyTo({ center: [places[0].longitude, places[0].latitude], zoom: 14, duration: 700 });
@@ -421,7 +437,7 @@ watch(
   () => plannerStore.activePlaceId,
   (newId) => {
     if (props.world || !newId || !map) return;
-    const place = plannerStore.allMapPlaces.find((p) => p.id === newId);
+    const place = plannerStore.allMapPlaces.find((p) => p.id === newId && hasPosition(p));
     if (place) {
       map.flyTo({ center: [place.longitude, place.latitude], zoom: 14.5, duration: 600 });
       const rec = markersMap.get(newId);
@@ -524,7 +540,7 @@ watch(
 
 // Consolidated reactivity: update markers and fit camera smoothly whenever day or places change
 watch(
-  () => [plannerStore.selectedDayNumber, plannerStore.allMapPlaces] as const,
+  () => [plannerStore.selectedDayNumber, plannerStore.allMapPlaces, drivingRouteVersion.value] as const,
   ([newDay], [oldDay]) => {
     if (props.world) return;
     const isDayChanged = newDay !== oldDay;

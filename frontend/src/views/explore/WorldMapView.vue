@@ -158,7 +158,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
 <template>
   <section class="mx-auto flex w-full max-w-7xl flex-col sm:px-2 sm:py-2 lg:px-4 space-y-5">
     <!-- Top Tổng quan Header & Stats -->
-    <div class="bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+    <div class="workspace-panel bg-white/90 backdrop-blur-md border p-4 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
       <div>
         <span class="section-label">Tổng quan</span>
         <h1 class="page-heading mt-0.5 flex items-center gap-2">
@@ -168,7 +168,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
         <p v-if="destination" class="mt-1 text-xs text-slate-600 font-semibold">
           Đang tập trung vào điểm đến nổi bật: {{ destination.name }}
         </p>
-        <p v-else class="mt-1 text-xs text-slate-500">
+        <p v-else class="mt-1 text-sm text-slate-600">
           Theo dõi toàn bộ các chuyến đi bạn đã tạo, tham gia hoặc lưu từ cộng đồng trên bản đồ.
         </p>
       </div>
@@ -196,13 +196,13 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
     <!-- Main 2-Column Split: Trips List + Interactive Map -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       <!-- Sidebar Trip Pins List -->
-      <aside class="lg:col-span-5 xl:col-span-4 bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 flex flex-col max-h-[68vh]">
+      <aside class="lg:col-span-5 xl:col-span-4 workspace-panel bg-white/90 backdrop-blur-md border p-4 flex flex-col max-h-[68vh]">
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-full">
             <button
               type="button"
               :class="[
-                'px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition',
+                'px-3 py-2 rounded-full text-sm font-semibold cursor-pointer transition',
                 activeFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600',
               ]"
               @click="activeFilter = 'all'"
@@ -212,7 +212,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
             <button
               type="button"
               :class="[
-                'px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition',
+                'px-3 py-2 rounded-full text-sm font-semibold cursor-pointer transition',
                 activeFilter === 'mine' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600',
               ]"
               @click="activeFilter = 'mine'"
@@ -222,7 +222,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
             <button
               type="button"
               :class="[
-                'px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition',
+                'px-3 py-2 rounded-full text-sm font-semibold cursor-pointer transition',
                 activeFilter === 'saved' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600',
               ]"
               @click="activeFilter = 'saved'"
@@ -246,7 +246,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
             <span>Đang tải bản đồ hành trình...</span>
           </div>
 
-          <div v-else-if="filteredTrips.length === 0" class="py-10 text-center space-y-2">
+          <div v-else-if="filteredTrips.length === 0" class="py-3 lg:py-10 text-center space-y-2">
             <Compass class="w-8 h-8 text-slate-300 mx-auto" />
             <p class="text-xs font-bold text-slate-600">Chưa có chuyến đi nào ở mục này</p>
           </div>
@@ -265,7 +265,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <h3 class="text-xs font-extrabold text-slate-900 truncate">{{ t.title }}</h3>
-                <p class="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                <p class="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                   <MapPin class="w-3 h-3 text-orange-500 flex-shrink-0" />
                   <span class="truncate">{{ t.destination }}</span>
                 </p>

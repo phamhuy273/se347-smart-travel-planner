@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tripCover, coverError } from '@/services/tripCover';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -24,7 +25,6 @@ import { usePlannerStore } from '@/stores/plannerStore';
 import { useToastStore } from '@/stores/toast.store';
 import PlannerMap from '@/components/map/PlannerMap.vue';
 import { exportTripToPdf } from '@/utils/exportTripPdf';
-import phuQuocCover from '@/assets/trips/phu-quoc-cover.png';
 
 const route = useRoute();
 const router = useRouter();
@@ -170,14 +170,14 @@ const handleExportPdf = () => {
 <template>
   <div class="min-h-screen bg-slate-50 text-slate-900">
     <!-- Minimalist Top Bar for Mobile & Desktop -->
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 h-14 flex items-center justify-between">
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-2 sm:px-8 min-h-14 gap-1 flex-wrap py-2 flex items-center justify-between">
       <button
         type="button"
         class="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-teal-700 cursor-pointer"
         @click="authStore.isLoggedIn ? router.push('/explore') : router.push('/')"
       >
         <ArrowLeft class="w-4 h-4" />
-        <span>{{ authStore.isLoggedIn ? 'Quay lại Khám phá' : 'Trang chủ TripPlanner' }}</span>
+        <span>{{ authStore.isLoggedIn ? 'Khám phá' : 'Trang chủ' }}</span>
       </button>
 
       <div v-if="trip" class="flex items-center gap-2">
@@ -198,7 +198,7 @@ const handleExportPdf = () => {
         >
           <Loader2 v-if="cloning" class="w-3.5 h-3.5 animate-spin" />
           <Copy v-else class="w-3.5 h-3.5" />
-          <span>Dùng lịch trình này</span>
+          <span>Dùng lịch trình</span>
         </button>
       </div>
     </header>
@@ -223,22 +223,23 @@ const handleExportPdf = () => {
       <template v-else-if="trip">
         <!-- Cover Card -->
         <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div class="relative h-52 sm:h-64">
+          <div class="relative h-52 sm:h-64 bg-gradient-to-br from-teal-600 via-cyan-800 to-slate-900">
             <img
-              :src="trip.cover_image_url || phuQuocCover"
+              v-if="trip"
+              :src="tripCover(trip.destination, trip.cover_image_url)" @error="coverError"
               :alt="trip.title"
               class="w-full h-full object-cover"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent"></div>
             <div class="absolute bottom-4 left-5 right-5 text-white">
-              <span class="px-2.5 py-0.5 rounded-full bg-teal-500/90 text-[10px] font-extrabold uppercase tracking-wider">
-                Chế độ chỉ đọc (Shared View)
+              <span class="px-2.5 py-0.5 rounded-full bg-teal-500/90 text-xs font-extrabold uppercase tracking-wider">
+                Chỉ xem
               </span>
               <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 leading-tight">{{ trip.title }}</h1>
               <div class="flex flex-wrap items-center gap-3 text-xs text-white/90 mt-2">
                 <span class="flex items-center gap-1"><MapPin class="w-3.5 h-3.5 text-orange-400" />{{ trip.destination }}</span>
                 <span class="flex items-center gap-1"><CalendarDays class="w-3.5 h-3.5 text-sky-300" />{{ formatDate(trip.start_date) }} – {{ formatDate(trip.end_date) }}</span>
-                <span class="flex items-center gap-1"><Users class="w-3.5 h-3.5 text-emerald-300" />{{ trip.members_count }} thành viên</span>
+                <span v-if="trip.members_count != null" class="flex items-center gap-1"><Users class="w-3.5 h-3.5 text-emerald-300" />{{ trip.members_count }} thành viên</span>
               </div>
             </div>
           </div>
@@ -250,8 +251,8 @@ const handleExportPdf = () => {
                 {{ trip.owner?.full_name?.charAt(0)?.toUpperCase() || 'U' }}
               </div>
               <div>
-                <p class="text-xs font-bold text-slate-900">{{ trip.owner?.full_name }}</p>
-                <p class="text-[11px] text-slate-400">{{ trip.clone_count }} lượt nhân bản</p>
+                <p class="text-xs font-bold text-slate-900">{{ trip.owner?.full_name || 'Người chia sẻ' }}</p>
+                <p class="text-xs text-slate-400">{{ trip.clone_count ?? 0 }} lượt nhân bản</p>
               </div>
             </div>
 
@@ -285,7 +286,7 @@ const handleExportPdf = () => {
 
         <!-- Mode Switcher (List / Map) & Day Filter -->
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div class="flex items-center gap-1.5 flex-wrap pb-1">
             <button
               type="button"
               :class="[
@@ -374,13 +375,13 @@ const handleExportPdf = () => {
                 <div class="flex-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
                     <h3 class="text-xs font-extrabold text-slate-900">{{ place.place_name }}</h3>
-                    <span v-if="place.start_time" class="text-[10px] font-bold text-brand-blue bg-blue-50 px-2 py-0.5 rounded-md flex items-center gap-1">
+                    <span v-if="place.start_time" class="text-xs font-bold text-brand-blue bg-blue-50 px-2 py-0.5 rounded-md flex items-center gap-1">
                       <Clock class="w-3 h-3" />
                       {{ place.start_time }}
                     </span>
                   </div>
-                  <p v-if="place.formatted_address" class="text-[11px] text-slate-500 mt-0.5">{{ place.formatted_address }}</p>
-                  <p v-if="place.notes" class="text-[11px] text-amber-900 bg-amber-50 p-2 rounded-xl mt-1.5 italic border border-amber-200/60">
+                  <p v-if="place.formatted_address" class="text-xs text-slate-500 mt-0.5">{{ place.formatted_address }}</p>
+                  <p v-if="place.notes" class="text-xs text-amber-900 bg-amber-50 p-2 rounded-xl mt-1.5 italic border border-amber-200/60">
                     "{{ place.notes }}"
                   </p>
                 </div>
@@ -430,13 +431,13 @@ const handleExportPdf = () => {
             >
               <div class="flex items-start gap-2.5 min-w-0">
                 <img v-if="c.user?.avatar_url" :src="c.user.avatar_url" alt="" class="w-7 h-7 rounded-full object-cover mt-0.5" />
-                <div v-else class="w-7 h-7 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center mt-0.5">
+                <div v-else class="w-7 h-7 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center mt-0.5">
                   {{ c.user?.full_name?.charAt(0)?.toUpperCase() || 'U' }}
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
                     <span class="text-xs font-bold text-slate-900">{{ c.user?.full_name }}</span>
-                    <span class="text-[10px] text-slate-400">{{ formatDate(c.created_at) }}</span>
+                    <span class="text-xs text-slate-400">{{ formatDate(c.created_at) }}</span>
                   </div>
                   <p class="text-xs text-slate-700 mt-0.5 leading-relaxed">{{ c.content }}</p>
                 </div>

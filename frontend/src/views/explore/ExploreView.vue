@@ -19,7 +19,7 @@ import PublishTripModal from '@/components/explore/PublishTripModal.vue';
 import { exploreService, type ExploreTripItem } from '@/services/explore.service';
 import { useToastStore } from '@/stores/toast.store';
 import { useDebounce } from '@/composables/useDebounce';
-import phuQuocCover from '@/assets/trips/phu-quoc-cover.png';
+import { tripCover, coverError } from '@/services/tripCover';
 
 const route = useRoute();
 const router = useRouter();
@@ -137,7 +137,7 @@ const handleClone = async (item: ExploreTripItem) => {
 <template>
   <section class="mx-auto w-full max-w-7xl sm:px-2 sm:py-2 lg:px-4 space-y-5">
     <!-- 1. Highlighted Destinations -->
-    <div class="bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6">
+    <div class="workspace-panel bg-white/90 backdrop-blur-md border p-4 sm:p-6">
       <div class="flex items-center justify-between mb-4">
         <div>
           <span class="section-label">Bản đồ điểm đến</span>
@@ -149,7 +149,7 @@ const handleClone = async (item: ExploreTripItem) => {
     </div>
 
     <!-- 2. Community Explore Feed -->
-    <div class="bg-white/90 backdrop-blur-md rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 space-y-5">
+    <div class="workspace-panel bg-white/90 backdrop-blur-md border p-4 sm:p-6 space-y-5">
       <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
           <span class="section-label">Cộng đồng TripPlanner</span>
@@ -241,7 +241,7 @@ const handleClone = async (item: ExploreTripItem) => {
       <div v-else-if="trips.length === 0" class="py-14 text-center space-y-2">
         <Compass class="w-10 h-10 text-slate-300 mx-auto" />
         <p class="text-sm font-bold text-slate-700">Chưa có lịch trình công khai phù hợp</p>
-        <p class="text-xs text-slate-400">Hãy thử từ khóa khác hoặc bật chế độ Công khai (Public) cho chuyến đi của bạn!</p>
+        <p class="text-sm text-slate-600">Thử đổi từ khóa hoặc chia sẻ chuyến đi của bạn với cộng đồng.</p>
       </div>
 
       <!-- Explore Grid -->
@@ -253,19 +253,19 @@ const handleClone = async (item: ExploreTripItem) => {
         >
           <div class="relative h-44 overflow-hidden cursor-pointer" @click="router.push(`/share/${item.id}`)">
             <img
-              :src="item.cover_image_url || phuQuocCover"
+              :src="tripCover(item.destination, item.cover_image_url)" @error="coverError"
               :alt="item.title"
               class="w-full h-full object-cover group-hover:scale-[1.025] transition-transform duration-500"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-black/15"></div>
 
-            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm text-[10px] font-extrabold text-teal-800 flex items-center gap-1">
+            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm text-xs font-extrabold text-teal-800 flex items-center gap-1">
               <CalendarDays class="w-3 h-3" />
               {{ item.days_count }} ngày • {{ item.places_count }} điểm
             </span>
 
             <div class="absolute bottom-3 left-3 right-3 text-white">
-              <p class="text-[11px] font-semibold text-white/90 flex items-center gap-1">
+              <p class="text-xs font-semibold text-white/90 flex items-center gap-1">
                 <MapPin class="w-3 h-3 text-orange-400" />
                 <span>{{ item.destination }}</span>
               </p>
@@ -282,7 +282,7 @@ const handleClone = async (item: ExploreTripItem) => {
                   alt=""
                   class="w-6 h-6 rounded-full object-cover"
                 />
-                <div v-else class="w-6 h-6 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center">
+                <div v-else class="w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center">
                   {{ item.owner?.full_name?.charAt(0)?.toUpperCase() || 'U' }}
                 </div>
                 <span class="font-semibold text-slate-700 truncate">{{ item.owner?.full_name }}</span>
@@ -344,7 +344,7 @@ const handleClone = async (item: ExploreTripItem) => {
                   type="button"
                   :disabled="cloningId === item.id"
                   title="Sao chép thành chuyến đi riêng để tự chỉnh sửa"
-                  class="px-3 py-1.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition cursor-pointer disabled:opacity-60"
+                  class="px-3 py-1.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs transition cursor-pointer disabled:opacity-60"
                   @click="handleClone(item)"
                 >
                   <Loader2 v-if="cloningId === item.id" class="w-3 h-3 animate-spin" />

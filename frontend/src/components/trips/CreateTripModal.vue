@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CalendarDays, Route, X, ImagePlus, LockKeyhole, Link2, Globe2 } from 'lucide-vue-next';
 import AiPlanner from './AiPlanner.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth.store';
@@ -12,6 +13,10 @@ import type { Trip } from '@/types/trip';
 
 const props = defineProps<{ startWithAi?: boolean }>();
 const useAi = ref(!!props.startWithAi);
+const errorNotice = ref<HTMLElement>();
+watch(errorNotice, el => el?.scrollIntoView({ block: 'nearest' }), { flush: 'post' });
+const aiOpened = ref(useAi.value);
+watch(useAi, active => { if (active) aiOpened.value = true; });
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'created', trip: Trip): void;
@@ -199,7 +204,7 @@ const submitTrip = async () => {
       destination: created?.destination || destination.value,
       author: authStore.displayName,
       owner: authStore.user ? { id: authStore.user.id, full_name: authStore.displayName } : undefined,
-      image: created?.cover_image_url || finalCoverUrl || 'DaLat.png',
+      image: created?.cover_image_url || finalCoverUrl || '',
       cover_image_url: created?.cover_image_url || finalCoverUrl || undefined,
       visibility: created?.visibility || visibility.value,
       my_role: 'OWNER',
@@ -226,16 +231,15 @@ const submitTrip = async () => {
         <header class="modal-header">
           <div>
             <h2 id="create-trip-title">Tạo chuyến đi mới</h2>
-            <p>Bắt đầu hành trình mới của bạn</p>
           </div>
-          <button class="modal-close" type="button" aria-label="Đóng modal" @click="emit('close')">×</button>
+          <button class="modal-close" type="button" aria-label="Đóng" @click="emit('close')"><X :size="20" /></button>
         </header>
 
         <div class="trip-mode" role="group" aria-label="Cách tạo chuyến đi">
-          <button type="button" :aria-pressed="!useAi" @click="useAi=false">Tự lên lịch</button>
-          <button type="button" :aria-pressed="useAi" @click="useAi=true">Trợ lý AI</button>
+          <button type="button" :aria-pressed="!useAi" @click="useAi=false"><CalendarDays :size="17" /> Tự lên lịch</button>
+          <button type="button" :aria-pressed="useAi" @click="useAi=true"><Route :size="17" /> Trợ lý AI</button>
         </div>
-        <AiPlanner v-if="useAi" @close="emit('close')" />
+        <AiPlanner v-if="aiOpened" v-show="useAi" @close="emit('close')" />
         <form v-show="!useAi" class="create-trip-form" @submit.prevent="submitTrip">
           <label class="form-field">
             <span>Tên chuyến đi <b>*</b></span>
@@ -250,7 +254,7 @@ const submitTrip = async () => {
                 <img :src="img('icon_location.svg')" alt="" />
                 <input
                   v-model="destination"
-                  placeholder="Tìm thành phố hoặc quốc gia..."
+                  placeholder="Thành phố, quốc gia"
                   required
                   autocomplete="off"
                   @focus="showDestinationDropdown = destinationSuggestions.length > 0"
@@ -279,46 +283,16 @@ const submitTrip = async () => {
             </div>
           </div>
 
-          <label class="form-field">
-            <span>Mô tả ngắn</span>
-            <textarea
-              v-model="description"
-              class="trip-description"
-              placeholder="Bạn mong chờ điều gì trong chuyến đi này?"
-              maxlength="300"
-              rows="3"
-            />
-            <small class="description-count">{{ description.length }}/300</small>
-          </label>
-
-          <fieldset class="cover-fieldset">
-            <legend>Ảnh bìa</legend>
-            <label class="cover-dropzone" :class="{ 'has-preview': coverPreview, 'is-uploading': isUploadingCover }">
-              <template v-if="coverPreview">
-                <img :src="coverPreview" alt="Ảnh bìa xem trước" />
-                <span class="cover-overlay">
-                  {{ isUploadingCover ? 'Đang tải lên...' : 'Đổi ảnh bìa' }}
-                </span>
-              </template>
-              <div v-else>
-                <span class="upload-symbol" aria-hidden="true">{{ isUploadingCover ? '⏳' : '↑' }}</span>
-                <strong>{{ isUploadingCover ? 'Đang tải ảnh lên Cloudinary...' : 'Kéo thả hoặc chọn ảnh từ thiết bị' }}</strong>
-                <small>JPG, PNG hoặc WEBP · Tối đa 10MB</small>
-              </div>
-              <input type="file" accept="image/jpeg,image/png,image/webp" :disabled="isUploadingCover" @change="onFileChange" />
-            </label>
-          </fieldset>
-
           <fieldset class="date-fieldset">
-            <legend>Thời gian chuyến đi <b>*</b></legend>
+            <legend class="sr-only">Thời gian chuyến đi</legend>
             <div class="date-range">
               <label>
-                <span>Ngày bắt đầu</span>
+                <span>Ngày bắt đầu <b>*</b></span>
                 <input v-model="startDate" type="date" required />
               </label>
-              <span class="date-arrow" aria-hidden="true">→</span>
+
               <label>
-                <span>Ngày kết thúc</span>
+                <span>Ngày kết thúc <b>*</b></span>
                 <input v-model="endDate" type="date" :min="startDate" required />
               </label>
             </div>
@@ -342,40 +316,70 @@ const submitTrip = async () => {
             </div>
           </div>
 
+          <label class="form-field">
+            <span>Mô tả ngắn</span>
+            <textarea
+              v-model="description"
+              class="trip-description"
+              placeholder="Bạn mong chờ điều gì trong chuyến đi này?"
+              maxlength="300"
+              rows="3"
+            />
+            <small class="description-count">{{ description.length }}/300</small>
+          </label>
+
+          <fieldset class="cover-fieldset">
+            <legend>Ảnh bìa</legend>
+            <label class="cover-dropzone" :class="{ 'has-preview': coverPreview, 'is-uploading': isUploadingCover }">
+              <template v-if="coverPreview">
+                <img :src="coverPreview" alt="Ảnh bìa xem trước" />
+                <span class="cover-overlay">
+                  {{ isUploadingCover ? 'Đang tải lên...' : 'Đổi ảnh bìa' }}
+                </span>
+              </template>
+              <div v-else>
+                <span class="upload-symbol" aria-hidden="true"><ImagePlus :size="21" /></span>
+                <strong>{{ isUploadingCover ? 'Đang tải ảnh…' : 'Chọn ảnh bìa' }}</strong>
+                <small>JPG, PNG, WEBP · Tối đa 10 MB</small>
+              </div>
+              <input type="file" accept="image/jpeg,image/png,image/webp" :disabled="isUploadingCover" @change="onFileChange" />
+            </label>
+          </fieldset>
+
           <fieldset class="visibility-fieldset">
-            <legend>Quyền riêng tư (Visibility)</legend>
+            <legend>Ai có thể xem?</legend>
             <div class="visibility-grid">
               <button
                 type="button"
                 class="vis-option"
-                :class="{ active: visibility === 'PRIVATE' }"
+                :aria-pressed="visibility === 'PRIVATE'"
                 @click="visibility = 'PRIVATE'"
               >
-                <strong>🔒 Riêng tư</strong>
-                <small>Chỉ mình bạn & thành viên được mời</small>
+                <strong><LockKeyhole :size="16" /> Riêng tư</strong>
+                <small>Bạn và người được mời</small>
               </button>
               <button
                 type="button"
                 class="vis-option"
-                :class="{ active: visibility === 'UNLISTED' }"
+                :aria-pressed="visibility === 'UNLISTED'"
                 @click="visibility = 'UNLISTED'"
               >
-                <strong>🔗 Có link xem</strong>
-                <small>Ai có link chia sẻ đều xem được</small>
+                <strong><Link2 :size="16" /> Qua liên kết</strong>
+                <small>Người có đường dẫn</small>
               </button>
               <button
                 type="button"
                 class="vis-option"
-                :class="{ active: visibility === 'PUBLIC' }"
+                :aria-pressed="visibility === 'PUBLIC'"
                 @click="visibility = 'PUBLIC'"
               >
-                <strong>🌐 Công khai</strong>
-                <small>Hiển thị lên bảng tin Khám phá</small>
+                <strong><Globe2 :size="16" /> Công khai</strong>
+                <small>Hiện trong Khám phá</small>
               </button>
             </div>
           </fieldset>
 
-          <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+          <p v-if="formError" class="form-error" role="alert" ref="errorNotice">{{ formError }}</p>
 
           <footer class="modal-footer">
             <button class="cancel-button" type="button" @click="emit('close')">Hủy</button>
@@ -390,26 +394,45 @@ const submitTrip = async () => {
 </template>
 
 <style scoped>
-.trip-mode {display:flex;gap:6px;margin:12px 24px 0}
-.trip-mode button {min-height:44px;font-size:14px;cursor:pointer;color:#11655c;padding:8px 14px;border-radius:20px;font-weight:600}
-.trip-mode [aria-pressed=true]{background:#d9efe7}
-.modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; overflow-y: auto; place-items: center; padding: 28px; background: rgb(4 59 92 / 38%); backdrop-filter: blur(6px); font-family: 'Be Vietnam Pro', sans-serif; animation: modal-fade-in 160ms ease-out; }
-.create-trip-modal { width: min(790px, 100%); max-height: calc(100dvh - 56px); overflow-y: auto; border: 1px solid rgb(10 78 72 / 24%); border-radius: 24px; background: rgb(255 254 246 / 98%); box-shadow: 0 24px 70px rgb(4 59 92 / 30%); animation: modal-rise 220ms ease-out; }
-.modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 28px 30px 20px; border-bottom: 1px solid rgb(117 125 111 / 20%); }
-.modal-header h2 { margin: 0; color: #043b5c; font-size: 26px; font-weight: 900; line-height: 1.25; }
-.modal-header p { margin: 5px 0 0; color: #757d6f; font-size: 14px; font-weight: 400; }
-.modal-close { display: grid; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 12px; background: rgb(107 195 242 / 18%); color: #043b5c; font-size: 29px; font-weight: 500; line-height: 1; cursor: pointer; }
-.modal-close:hover { background: rgb(107 195 242 / 34%); }
-.create-trip-form { padding: 24px 30px 28px; }
 
-.form-field { position: relative; display: block; margin-bottom: 20px; }
-.form-field > span, .date-fieldset legend, .cover-fieldset > legend { display: block; margin-bottom: 8px; padding: 0; color: #173f54; font-size: 14px; font-weight: 600; }
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  grid-template-columns: minmax(0,1fr); padding: 16px;
+  background: rgb(15 35 53 / 44%); backdrop-filter: blur(5px);
+  animation: modal-fade-in 160ms ease-out;
+}
+.create-trip-modal {
+  --gutter: 26px;
+  width: min(760px,100%); max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: white; color: #0f172a; color-scheme: light;
+  border-radius: 22px; box-shadow: 0 20px 64px #0f172a38;
+  animation: modal-rise 200ms ease-out;
+}
+.modal-header { display:flex; justify-content:space-between; align-items:center; padding:18px var(--gutter) 12px; }
+.modal-header h2 { font-size:23px; font-weight:800; letter-spacing:-.03em; }
+.modal-close { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:#f1f5f9; color:#475569; }
+.modal-close:hover { background:#e2e8f0; }
+.trip-mode { display:flex; background:#f1f5f9; border-radius:13px; padding:4px; margin:0 var(--gutter) 4px; }
+.trip-mode button { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; min-height:40px; color:#475569; font-size:14px; font-weight:600; border-radius:10px; transition:background .15s; }
+.trip-mode button:hover { color:#0f766e; }
+.trip-mode [aria-pressed=true] { background:white; color:#0f766e; box-shadow:0 1px 4px #0f172a20; }
+button { cursor:pointer; }
+.create-trip-form, .create-trip-modal > :deep(.assistant) {
+  overflow-y:auto; overscroll-behavior:contain; scroll-padding-bottom:92px;
+  padding:16px var(--gutter) 0;
+}
+.create-trip-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; grid-auto-rows:max-content; }
+.create-trip-form > * { min-width:0; }
+.date-fieldset,.days-preview,.visibility-fieldset,.modal-footer,.form-error { grid-column:1/-1; }
+.form-field { position: relative; display: block; margin-bottom: 0; }
+.form-field > span, .date-fieldset legend, .cover-fieldset > legend { display: block; margin-bottom: 8px; padding: 0; color: #1e293b; font-size: 14px; font-weight: 600; }
 .form-field b, .date-fieldset b { color: #df4d64; }
-.form-field > input, .input-with-icon, .date-range input { width: 100%; height: 48px; border: 1px solid rgb(117 125 111 / 32%); border-radius: 13px; background: white; color: #152d3a; font-size: 14px; font-weight: 400; outline: 0; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.form-field > input, .input-with-icon, .date-range input { width: 100%; height: 44px; border: 1px solid #cbd5e1; border-radius: 10px; background: white; color: #152d3a; font-size: 14px; font-weight: 400; outline: 0; transition: border-color 150ms ease, box-shadow 150ms ease; }
 .form-field > input { padding: 0 54px 0 15px; }
-.form-field > input:focus, .input-with-icon:focus-within, .date-range input:focus, .trip-description:focus { border-color: #128078; box-shadow: 0 0 0 3px rgb(107 195 242 / 24%); }
-.form-field input::placeholder, .form-field textarea::placeholder { color: #90978c; }
-.character-count { position: absolute; right: 13px; bottom: 15px; color: #90978c; font-size: 11px; }
+.form-field > input:focus, .input-with-icon:focus-within, .date-range input:focus, .trip-description:focus { border-color: #128078; box-shadow: 0 0 0 3px #ccfbf1; }
+.form-field input::placeholder, .form-field textarea::placeholder { color: #788597; }
+.character-count { position: absolute; right: 13px; bottom: 13px; color: #788597; font-size: 12px; }
 
 .destination-container { position: relative; width: 100%; }
 .input-with-icon { display: flex; align-items: center; padding: 0 14px; }
@@ -458,73 +481,72 @@ const submitTrip = async () => {
   color: #043b5c;
 }
 .autocomplete-desc {
-  font-size: 11px;
-  color: #757d6f;
+  font-size: 12px;
+  color: #475569;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.trip-description { width: 100%; min-height: 82px; resize: vertical; border: 1px solid rgb(117 125 111 / 32%); border-radius: 13px; background: white; color: #152d3a; padding: 12px 15px 25px; font-size: 14px; outline: 0; }
-.description-count { position: absolute; right: 13px; bottom: 9px; color: #90978c; font-size: 11px; }
+.trip-description { width: 100%; display:block; height:100px; min-height:100px; resize: vertical; border: 1px solid #cbd5e1; border-radius: 10px; background: white; color: #152d3a; padding: 12px 15px 25px; font-size: 14px; outline: 0; }
+.description-count { position: absolute; right: 13px; bottom: 9px; color: #788597; font-size: 12px; }
 
-.cover-fieldset, .date-fieldset, .visibility-fieldset { min-width: 0; margin: 0 0 20px; border: 0; padding: 0; }
-.visibility-fieldset legend { display: block; margin-bottom: 8px; padding: 0; color: #173f54; font-size: 14px; font-weight: 600; }
+.cover-fieldset, .date-fieldset, .visibility-fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.visibility-fieldset legend { display: block; margin-bottom: 8px; padding: 0; color: #1e293b; font-size: 14px; font-weight: 600; }
 .visibility-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.vis-option { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 11px 12px; border: 1px solid rgb(117 125 111 / 32%); border-radius: 13px; background: white; text-align: left; cursor: pointer; transition: all 140ms ease; }
-.vis-option strong { font-size: 13px; color: #152d3a; }
-.vis-option small { font-size: 11px; color: #757d6f; line-height: 1.35; }
-.vis-option.active { border-color: #128078; background: rgb(18 128 120 / 8%); box-shadow: 0 0 0 2px rgb(18 128 120 / 20%); }
+.vis-option { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: white; text-align: left; cursor: pointer; transition: all 140ms ease; }
+.vis-option strong { display:flex; align-items:center; gap:6px; font-size: 13px; color: #152d3a; }
+.vis-option small { font-size: 12px; color: #475569; line-height: 1.35; }
+.vis-option[aria-pressed=true] { border-color: #128078; background: rgb(18 128 120 / 8%);  }
 @media (max-width: 600px) { .visibility-grid { grid-template-columns: 1fr; } }
-.cover-dropzone { position: relative; display: grid; width: 100%; height: 170px; margin-top: 10px; overflow: hidden; place-items: center; border: 1.5px dashed rgb(18 128 120 / 52%); border-radius: 15px; background: rgb(107 195 242 / 8%); cursor: pointer; transition: opacity 150ms ease; }
+.cover-dropzone { position: relative; display: grid; width: 100%; height: 100px; margin-top: 0; overflow: hidden; place-items: center; border: 1.5px dashed rgb(18 128 120 / 52%); border-radius: 15px; background:#f8fafc; cursor: pointer; transition: opacity 150ms ease; }
 .cover-dropzone.is-uploading { opacity: 0.7; cursor: wait; }
-.cover-dropzone > div { display: flex; align-items: center; flex-direction: column; gap: 5px; color: #245766; text-align: center; }
+.cover-dropzone > div { display: flex; align-items: center; flex-direction: column; gap: 3px; color: #0f766e; text-align: center; }
 .cover-dropzone strong { font-size: 13px; font-weight: 600; }
-.cover-dropzone small { color: #75847d; font-size: 11px; }
-.upload-symbol { display: grid; width: 38px; height: 38px; margin-bottom: 3px; place-items: center; border-radius: 50%; background: #128078; color: white; font-size: 22px; }
+.cover-dropzone small { color: #64748b; font-size: 12px; }
+.cover-dropzone:hover, .cover-dropzone:focus-within { border-color:#0d9488; background:#f0fdfa; }
+.cover-dropzone > img { position:absolute; inset:0; }
 .cover-dropzone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .cover-dropzone.has-preview { border-style: solid; }
 .cover-dropzone > img { width: 100%; height: 100%; object-fit: cover; }
-.cover-overlay { position: absolute; right: 12px; bottom: 12px; border-radius: 9px; background: rgb(255 255 255 / 92%); color: #0a5954; padding: 7px 11px; font-size: 11px; font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / 18%); }
+.cover-overlay { position: absolute; right: 12px; bottom: 12px; border-radius: 9px; background: rgb(255 255 255 / 92%); color: #0a5954; padding: 7px 11px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / 18%); }
 
-.date-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 13px; }
-.date-range label > span { display: block; margin-bottom: 7px; color: #757d6f; font-size: 12px; }
+.date-range { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items:end; gap:16px; }
+.date-range label > span { display: block; margin-bottom:8px; color:#1e293b; font-size:14px; font-weight:600; }
 .date-range input { padding: 0 13px; font-weight: 500; color-scheme: light; }
-.date-arrow { display: grid; width: 30px; height: 48px; place-items: center; color: #128078; font-size: 20px; }
-
-.days-preview { margin-top: 3px; padding: 16px; border: 1px solid rgb(107 195 242 / 42%); border-radius: 15px; background: rgb(107 195 242 / 13%); }
+.days-preview { margin-top: 3px; padding: 16px; border: 1px solid rgb(107 195 242 / 42%); border-radius: 15px; background: #f0fdfa; }
 .days-preview-heading { display: flex; align-items: flex-start; }
 .days-preview-heading img { width: 25px; height: 25px; margin: 1px 10px 0 0; opacity: 0.68; }
 .days-preview-heading strong { color: #0a5954; font-size: 14px; font-weight: 600; }
 .days-preview-heading p { margin: 3px 0 0; color: #5f6f68; font-size: 12px; line-height: 1.6; }
 .day-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
-.day-chips span { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 14px; background: white; color: #175d70; font-size: 11px; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.day-chips span { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 14px; background: white; color: #175d70; font-size: 12px; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
 .day-chips .more-days { background: #128078; color: white; }
 
 .form-error { margin: 14px 0 0; border-radius: 10px; background: rgb(244 65 96 / 10%); color: #a62f45; padding: 10px 12px; font-size: 12px; font-weight: 500; }
 
-.modal-footer { display: flex; justify-content: flex-end; gap: 11px; margin-top: 25px; padding-top: 20px; border-top: 1px solid rgb(117 125 111 / 20%); }
-.modal-footer button { height: 43px; border-radius: 12px; padding: 0 22px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 11px; position:sticky; bottom:0; background:white; z-index:2; border-top:1px solid #e2e8f0; padding:14px var(--gutter); margin-inline:calc(-1 * var(--gutter)); }
+.modal-footer button { height: 44px; border-radius: 24px; padding: 0 22px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .cancel-button { border: 1px solid rgb(117 125 111 / 34%); background: white; color: #5b6862; }
 .create-button { min-width: 148px; border: 0; background: #128078; box-shadow: 0 4px 10px rgb(18 128 120 / 22%); color: white; }
 .create-button:not(:disabled):hover { background: #0d716a; }
-.create-button:disabled { cursor: not-allowed; background: #b9ceca; box-shadow: none; }
+.create-button:disabled { cursor: not-allowed; background:#e2e8f0; color:#475569; box-shadow: none; }
 
 @keyframes modal-fade-in { from { opacity: 0; } }
 @keyframes modal-rise { from { transform: translateY(14px) scale(0.985); opacity: 0; } }
 
-@media (max-width: 760px) {
-  .modal-backdrop { align-items: end; padding: 12px; }
-  .create-trip-modal { max-height: calc(100dvh - 24px); border-radius: 22px; }
-  .modal-header { padding: 22px 19px 17px; }
-  .modal-header h2 { font-size: 22px; }
-  .create-trip-form { padding: 20px 19px 22px; }
-  .date-range { grid-template-columns: 1fr; gap: 10px; }
-  .date-arrow { display: none; }
-  .modal-footer { position: sticky; bottom: -22px; margin-inline: -19px; padding: 16px 19px 22px; background: #fffef6; }
-  .modal-footer button { flex: 1; padding-inline: 12px; }
+@media (max-width: 640px) {
+  .modal-backdrop { padding: 0; align-items:end; }
+  .create-trip-modal { --gutter:16px; max-height:96dvh; border-radius:20px 20px 0 0; }
+  .modal-header { padding-block:12px; }
+  .modal-header h2 { font-size:20px; }
+  .create-trip-form { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .date-range { gap:8px; }
+  .date-range label { min-width:0; }
+  .date-range input { padding:0 5px; min-width:0; }
+  .modal-footer { padding-bottom:max(14px,env(safe-area-inset-bottom)); }
+  .modal-footer button { flex:1; padding-inline:12px; }
+  .form-field input, .form-field textarea { font-size:16px; }
 }
-@media (max-width: 600px) {
-  .cover-dropzone { height: 145px; }
-}
+@media (max-width:359px) { .date-range { grid-template-columns:1fr; } }
 </style>

@@ -191,7 +191,7 @@ const handleGetStarted = () => {
               to="/login"
               :class="[
                 'hidden sm:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-all duration-500 ease-out shadow-2xs',
-                isScrolled ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs'
+                isScrolled ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-xs'
               ]"
             >
               <User class="w-3.5 h-3.5 text-slate-400" />
@@ -203,7 +203,7 @@ const handleGetStarted = () => {
               to="/register"
               :class="[
                 'flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white font-bold shadow-md shadow-orange-500/20 active:scale-95 transition-all duration-500 ease-out',
-                isScrolled ? 'px-3.5 sm:px-4 py-1.5 sm:py-2 text-[11px]' : 'px-4 sm:px-5 py-2 sm:py-2.5 text-xs'
+                isScrolled ? 'px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs' : 'px-4 sm:px-5 py-2 sm:py-2.5 text-xs'
               ]"
             >
               <span class="whitespace-nowrap">Bắt đầu<span class="hidden sm:inline"> lên kế hoạch</span></span>
@@ -217,7 +217,7 @@ const handleGetStarted = () => {
               to="/dashboard"
               :class="[
                 'flex items-center gap-2 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-bold hover:bg-teal-100 transition-all duration-500 ease-out shadow-2xs',
-                isScrolled ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs'
+                isScrolled ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-xs'
               ]"
             >
               <LayoutDashboard class="w-3.5 h-3.5 text-teal-600" />
@@ -252,7 +252,7 @@ const handleGetStarted = () => {
         <!-- LEFT COLUMN: Heading and actions -->
         <div class="hero-copy lg:col-span-6 flex flex-col items-start text-left">
 
-          <h1 class="text-3xl sm:text-4xl lg:text-[44px] xl:text-[54px] font-extrabold text-slate-900 tracking-tight leading-[1.14] mb-6">
+          <h1 class="text-3xl sm:text-4xl lg:text-[44px] xl:text-[54px] font-extrabold text-slate-900 tracking-tight !leading-[1.2] mb-6">
             Lên kế hoạch cho<br />
             chuyến đi <span class="relative inline-block whitespace-nowrap">
               <span class="font-handwriting font-bold text-[#0D9488] text-4xl sm:text-5xl xl:text-6xl px-1">đáng nhớ</span>

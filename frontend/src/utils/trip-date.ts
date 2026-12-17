@@ -20,3 +20,12 @@ export function getTripDays(startDate: string, endDate: string) {
   }
   return days;
 }
+
+export function formatTravelDates(start: string, end: string) {
+  const [year, month, day] = start.slice(0, 10).split('-');
+  const [lastYear, lastMonth, lastDay] = end.slice(0, 10).split('-');
+  const finish = `${lastDay}/${lastMonth}/${lastYear}`;
+  if (year !== lastYear) return `${day}/${month}/${year} – ${finish}`;
+  if (month !== lastMonth) return `${day}/${month} – ${finish}`;
+  return day === lastDay ? finish : `${day} – ${finish}`;
+}

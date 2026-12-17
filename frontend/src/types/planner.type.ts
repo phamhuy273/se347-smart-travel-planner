@@ -13,6 +13,7 @@ export interface PlaceItem {
   tripDayId: string | null; // null = Unassigned (Kho lưu tạm)
   placeName: string;
   formattedAddress?: string;
+  nearbyAddress?: string;
   latitude: number;
   longitude: number;
   thumbnailUrl?: string;

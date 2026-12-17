@@ -24,6 +24,19 @@ body {
 }
 
 @layer components {
+  .workspace-panel {
+    border-radius: 20px;
+    border-color: #dbe9ee;
+    background-image: linear-gradient(155deg, #e4f7f4 0, transparent 180px);
+    box-shadow: 0 5px 18px rgb(16 58 80 / 8%);
+  }
+
+  .workspace-panel .page-heading {
+    line-height: 1.3;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
   .page-heading {
     @apply text-2xl sm:text-[28px] sm:leading-9 font-extrabold tracking-tight text-slate-900;
   }
@@ -206,4 +219,26 @@ html.dark select {
 
 html.dark ::-webkit-scrollbar-thumb {
   background: rgba(100, 116, 139, 0.55);
+}
+
+
+/* Keep secondary copy readable over the photographic page backgrounds. */
+html:not(.dark) :is(p, span, label, small, footer).text-slate-400,
+html:not(.dark) .form-control::placeholder,
+html:not(.dark) .toolbar-field::placeholder {
+  color: #586c83;
+  opacity: 1;
+}
+
+html.dark .workspace-panel {
+  background-image: linear-gradient(155deg, #123f46, transparent 180px);
+  border-color: #304557;
+}
+
+@media (max-width: 767px) {
+  input.form-control, textarea.form-control, select.form-control,
+  input.toolbar-field, select.toolbar-field {
+    font-size: 16px;
+  }
+  .workspace-panel { border-radius: 16px; }
 }

@@ -110,7 +110,7 @@ const handleSubmit = async () => {
         <header class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h2 class="text-base font-extrabold text-slate-900">Chỉnh sửa chuyến đi</h2>
-            <p class="text-[11px] text-slate-500">Cập nhật thông tin chung, thời gian và quyền riêng tư</p>
+            <p class="text-xs text-slate-500">Cập nhật thông tin chung, thời gian và quyền riêng tư</p>
           </div>
           <button
             type="button"
@@ -161,7 +161,7 @@ const handleSubmit = async () => {
                 Chưa có ảnh bìa riêng (đang dùng ảnh mặc định)
               </div>
               <div class="p-2.5 bg-white/95 border-t border-slate-100 flex items-center justify-between gap-2">
-                <label class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer">
+                <label class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
                   <Loader2 v-if="isUploadingCover" class="w-3.5 h-3.5 animate-spin" />
                   <Upload v-else class="w-3.5 h-3.5" />
                   <span>{{ isUploadingCover ? 'Đang tải...' : coverImageUrl ? 'Đổi ảnh bìa' : 'Tải ảnh bìa lên' }}</span>
@@ -177,7 +177,7 @@ const handleSubmit = async () => {
                 <button
                   v-if="coverImageUrl"
                   type="button"
-                  class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-1 cursor-pointer"
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-1 cursor-pointer"
                   @click="coverImageUrl = ''"
                 >
                   <Trash2 class="w-3.5 h-3.5" />
@@ -208,7 +208,7 @@ const handleSubmit = async () => {
               />
             </div>
           </div>
-          <p v-if="isShortenedRange" class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+          <p v-if="isShortenedRange" class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
             Lưu ý: Nếu rút ngắn số ngày, các địa điểm thuộc những ngày bị cắt sẽ được giữ lại trong Kho lưu tạm.
           </p>
 
@@ -241,7 +241,7 @@ const handleSubmit = async () => {
                   <component :is="opt.icon" class="w-3.5 h-3.5" />
                   <span>{{ opt.label }}</span>
                 </div>
-                <p class="text-[10px] text-slate-500 mt-0.5">{{ opt.desc }}</p>
+                <p class="text-xs text-slate-500 mt-0.5">{{ opt.desc }}</p>
               </button>
             </div>
           </div>

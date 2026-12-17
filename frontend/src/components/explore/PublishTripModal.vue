@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { X, Globe, Lock, Link2, MapPin, CalendarDays, Loader2, ExternalLink } from 'lucide-vue-next';
 import { getTrips, updateTrip } from '@/services/trip.service';
 import { useToastStore } from '@/stores/toast.store';
-import phuQuocCover from '@/assets/trips/phu-quoc-cover.png';
+import { tripCover, coverError } from '@/services/tripCover';
 
 const emit = defineEmits<{
   (e: 'close'): void;
@@ -71,7 +71,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
             </div>
             <div>
               <h2 class="text-sm font-extrabold text-slate-900">Đăng lịch trình lên Khám phá</h2>
-              <p class="text-[11px] text-slate-500">Bật "Công khai" để chia sẻ chuyến đi của bạn với cộng đồng TripPlanner</p>
+              <p class="text-xs text-slate-500">Bật "Công khai" để chia sẻ chuyến đi của bạn với cộng đồng TripPlanner</p>
             </div>
           </div>
           <button
@@ -107,7 +107,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
           >
             <div class="flex items-center gap-3 min-w-0">
               <img
-                :src="trip.cover_image_url || phuQuocCover"
+                :src="tripCover(trip.destination, trip.cover_image_url)" @error="coverError"
                 :alt="trip.title"
                 class="w-14 h-14 rounded-xl object-cover flex-shrink-0 border border-slate-200"
               />
@@ -123,11 +123,11 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
                     <ExternalLink class="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p class="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate">
+                <p class="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
                   <MapPin class="w-3 h-3 text-orange-500 flex-shrink-0" />
                   <span>{{ trip.destination }}</span>
                 </p>
-                <p class="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                <p class="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
                   <CalendarDays class="w-3 h-3" />
                   <span>{{ formatDate(trip.start_date) }} – {{ formatDate(trip.end_date) }}</span>
                 </p>
@@ -139,7 +139,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
                 type="button"
                 :disabled="updatingId === trip.id"
                 :class="[
-                  'px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition cursor-pointer',
+                  'px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 transition cursor-pointer',
                   trip.visibility === 'PRIVATE' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
                 ]"
                 @click="changeVisibility(trip, 'PRIVATE')"
@@ -151,7 +151,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
                 type="button"
                 :disabled="updatingId === trip.id"
                 :class="[
-                  'px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition cursor-pointer',
+                  'px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 transition cursor-pointer',
                   trip.visibility === 'UNLISTED' ? 'bg-amber-500 text-white' : 'text-slate-600 hover:bg-slate-100',
                 ]"
                 @click="changeVisibility(trip, 'UNLISTED')"
@@ -163,7 +163,7 @@ const formatDate = (d?: string) => (d ? new Date(d).toLocaleDateString('vi-VN') 
                 type="button"
                 :disabled="updatingId === trip.id"
                 :class="[
-                  'px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition cursor-pointer',
+                  'px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 transition cursor-pointer',
                   trip.visibility === 'PUBLIC' ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-100',
                 ]"
                 @click="changeVisibility(trip, 'PUBLIC')"

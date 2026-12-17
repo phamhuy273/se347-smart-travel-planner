@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { loadLeg } from '@/services/routing.service';
+import { ref, computed, watch } from 'vue';
 import type { TripDay, PlaceItem } from '@/types/planner.type';
 import { placeService } from '@/services/place.service';
 import { addTripDay } from '@/services/trip.service';
@@ -230,8 +231,8 @@ export const usePlannerStore = defineStore('planner', () => {
         tripDayId: p.trip_day_id || d.id,
         placeName: p.place_name || p.placeName,
         formattedAddress: p.formatted_address || p.formattedAddress || '',
-        latitude: Number(p.latitude) || 16.06,
-        longitude: Number(p.longitude) || 108.22,
+        latitude: Number(p.latitude ?? NaN),
+        longitude: Number(p.longitude ?? NaN),
         thumbnailUrl: p.thumbnail_url || p.thumbnailUrl || '',
         category: p.category || 'ATTRACTION',
         startTime: p.start_time || p.startTime,
@@ -261,8 +262,8 @@ export const usePlannerStore = defineStore('planner', () => {
       tripDayId: null,
       placeName: p.place_name || p.placeName,
       formattedAddress: p.formatted_address || p.formattedAddress || '',
-      latitude: Number(p.latitude) || 16.06,
-      longitude: Number(p.longitude) || 108.22,
+      latitude: Number(p.latitude ?? NaN),
+      longitude: Number(p.longitude ?? NaN),
       thumbnailUrl: p.thumbnail_url || p.thumbnailUrl || '',
       category: p.category || 'ATTRACTION',
       orderIndex: Number(p.order_index ?? p.orderIndex ?? 1000),
@@ -293,6 +294,13 @@ export const usePlannerStore = defineStore('planner', () => {
   };
 
   // Computed: Map markers list (Chỉ hiển thị địa điểm của Ngày được chọn)
+  watch(() => days.value.map(day => day.places.map(({latitude,longitude}) => ({latitude,longitude}))),
+    groups => {
+      for (const stops of groups) {
+        for (let i=1; i<stops.length; i++) void loadLeg(stops[i-1],stops[i]);
+      }
+    }, { immediate:true });
+
   const allMapPlaces = computed(() => {
     const list: (PlaceItem & { dayNumber?: number; dayColor?: string })[] = [];
     const dayColors = ['#10B981', '#3B82F6', '#8B5CF6', '#F59E0B', '#EC4899'];
@@ -579,10 +587,25 @@ export const usePlannerStore = defineStore('planner', () => {
       return { beforeKm: 0, afterKm: 0, savedKm: 0, changed: false };
     }
 
-    const result = optimizePlaceOrder(day.places);
-    if (!result.changed) {
-      return result;
+    const snapshot = [...day.places];
+    const result = optimizePlaceOrder(snapshot);
+    if (!result.changed) return result;
+
+    // Geographic ordering only proposes a candidate. Compare both on the road network.
+    const roadMeters = async (stops: PlaceItem[]) => {
+      const legs = await Promise.all(stops.slice(1).map((stop,i) => loadLeg(stops[i],stop)));
+      return legs.some(leg => !leg) ? null : legs.reduce((sum,leg) => sum + leg!.distanceMeters,0);
+    };
+    const [before, after] = await Promise.all([roadMeters(snapshot), roadMeters(result.orderedPlaces)]);
+    if (before === null || after === null) throw new Error('Chưa có đủ tuyến ô tô để so sánh. Đã giữ nguyên thứ tự.');
+    if (isReadOnly.value || !days.value.includes(day) || day.places.length !== snapshot.length ||
+        snapshot.some((place,i) => place !== day.places[i])) {
+      throw new Error('Lịch trình đã thay đổi. Vui lòng thử lại.');
     }
+    if (after >= before) return { ...result, changed:false };
+    result.beforeKm = Number((before / 1000).toFixed(2));
+    result.afterKm = Number((after / 1000).toFixed(2));
+    result.savedKm = Number(((before - after) / 1000).toFixed(2));
 
     const prevPlacesSnapshot = JSON.stringify(day.places);
     day.places = result.orderedPlaces.map((p, idx) => ({

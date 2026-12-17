@@ -20,12 +20,22 @@ import { useToastStore } from '@/stores/toast.store';
 import { useDebounce } from '@/composables/useDebounce';
 import type { SearchPlaceResult, PlaceCategory } from '@/types/planner.type';
 import PlaceCard from './PlaceCard.vue';
-import { goongService } from '@/services/goong.service';
+import { localHighlights } from '@/services/verifiedPlacePhotos';
+import { destinationPhoto } from '@/services/tripCover';
+import { cardPhotos, isPlacePhoto, goongService } from '@/services/goong.service';
 
 const plannerStore = usePlannerStore();
 const toastStore = useToastStore();
 
 const failedPhotos = ref(new Set<string>());
+function previewPhoto(res: SearchPlaceResult) {
+  const candidates = [...cardPhotos(res), res.thumbnailUrl, ...(res.photos || [])];
+  if (!res.placeName.includes(',')) candidates.push(destinationPhoto(res.placeName));
+  return candidates.find(url => isPlacePhoto(url) && !failedPhotos.value.has(url));
+}
+function discardPhoto(event: Event) {
+  failedPhotos.value.add((event.target as HTMLImageElement).getAttribute('src') || '');
+}
 
 const handleQuickMoveToDay = async (placeId: string, placeName: string, event: Event) => {
   const select = event.target as HTMLSelectElement;
@@ -40,6 +50,9 @@ const handleQuickMoveToDay = async (placeId: string, placeName: string, event: E
 };
 
 const searchQuery = ref('');
+const customLat = ref<number | ''>('');
+const customLng = ref<number | ''>('');
+watch(searchQuery, () => { customLat.value = ''; customLng.value = ''; });
 const debouncedSearch = useDebounce(searchQuery, 250);
 const searchResults = ref<SearchPlaceResult[]>([]);
 const isSearching = ref(false);
@@ -56,10 +69,24 @@ const loadNearbyPlaces = async (destinationName: string) => {
   if (!dest) return;
   isLoadingNearby.value = true;
   try {
-    const places = await goongService.searchPlaces(dest);
-    nearbySuggestions.value = places.slice(0, 6);
+    const highlights: SearchPlaceResult[] = localHighlights(dest).slice(0, 6).map(item => ({
+      id: 'landmark-' + item.source,
+      placeName: item.names[0],
+      latitude: item.lat,
+      longitude: item.lng,
+      category: 'ATTRACTION',
+      formattedAddress: item.city,
+      thumbnailUrl: item.url,
+    }));
+    nearbySuggestions.value = highlights;
+    if (highlights.length < 6) {
+      const results = await goongService.searchPlaces(dest);
+      if (plannerStore.tripDestination?.trim() !== dest) return;
+      const extra = results.filter(r => !highlights.some(h => h.placeName === r.placeName));
+      nearbySuggestions.value = [...highlights, ...extra].slice(0, 6);
+    }
   } catch {
-    nearbySuggestions.value = [];
+    // Keep local suggestions available when the search provider is offline.
   } finally {
     isLoadingNearby.value = false;
   }
@@ -68,9 +95,8 @@ const loadNearbyPlaces = async (destinationName: string) => {
 watch(
   () => plannerStore.tripDestination,
   (newDest) => {
-    if (newDest) {
-      loadNearbyPlaces(newDest);
-    }
+    nearbySuggestions.value = [];
+    if (newDest) void loadNearbyPlaces(newDest);
   },
   { immediate: true }
 );
@@ -156,7 +182,7 @@ const handleAddSearchPlace = async (res: SearchPlaceResult, targetDayId: string 
   let tips = res.tips;
 
   // Lấy chi tiết toạ độ nếu là Goong place
-  if (res.fsqId && lat === 16.06 && lng === 108.22) {
+  if (res.fsqId && !Number.isFinite(lat)) {
     try {
       const details = await goongService.getPlaceDetails(res);
       if (details.latitude && details.longitude) {
@@ -171,6 +197,10 @@ const handleAddSearchPlace = async (res: SearchPlaceResult, targetDayId: string 
     }
   }
 
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    toastStore.error('Chưa xác định được tọa độ. Hãy chọn lại địa điểm.');
+    return;
+  }
   plannerStore.addPlaceToDay(
     {
       placeName: res.placeName,
@@ -220,7 +250,7 @@ const onUnassignedDragChange = (evt: any) => {
           <span>Tìm địa điểm</span>
         </h2>
         <span
-          class="text-[10px] font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1 transition-all"
+          class="text-xs font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1 transition-all"
           :class="isGoongConnected ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-slate-400 bg-slate-50 border-slate-100'"
         >
           <span v-if="isGoongConnected" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -258,7 +288,7 @@ const onUnassignedDragChange = (evt: any) => {
         <button
           type="button"
           :class="[
-            'px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
+            'px-2.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
             activeCategoryFilter === 'ALL'
               ? 'bg-slate-900 text-white shadow-2xs'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70',
@@ -270,7 +300,7 @@ const onUnassignedDragChange = (evt: any) => {
         <button
           type="button"
           :class="[
-            'px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
+            'px-2.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
             activeCategoryFilter === 'ATTRACTION'
               ? 'bg-blue-600 text-white shadow-2xs'
               : 'bg-blue-50 text-blue-700 hover:bg-blue-100',
@@ -283,7 +313,7 @@ const onUnassignedDragChange = (evt: any) => {
         <button
           type="button"
           :class="[
-            'px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
+            'px-2.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
             activeCategoryFilter === 'RESTAURANT'
               ? 'bg-amber-600 text-white shadow-2xs'
               : 'bg-amber-50 text-amber-700 hover:bg-amber-100',
@@ -296,7 +326,7 @@ const onUnassignedDragChange = (evt: any) => {
         <button
           type="button"
           :class="[
-            'px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
+            'px-2.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1',
             activeCategoryFilter === 'HOTEL'
               ? 'bg-purple-600 text-white shadow-2xs'
               : 'bg-purple-50 text-purple-700 hover:bg-purple-100',
@@ -321,9 +351,9 @@ const onUnassignedDragChange = (evt: any) => {
         >
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
             <img
-              v-if="res.thumbnailUrl && !failedPhotos.has(res.thumbnailUrl)"
-                @error="res.thumbnailUrl && failedPhotos.add(res.thumbnailUrl)"
-              :src="res.thumbnailUrl"
+              v-if="previewPhoto(res)" loading="lazy"
+                @error="discardPhoto"
+              :src="previewPhoto(res)"
               :alt="res.placeName"
               class="w-10 h-10 rounded-xl object-cover border border-slate-100 flex-shrink-0 shadow-2xs"
             />
@@ -338,12 +368,12 @@ const onUnassignedDragChange = (evt: any) => {
                 </p>
                 <span
                   v-if="res.rating"
-                  class="px-1.5 py-0.2 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60 font-black text-[9px] flex items-center gap-0.5 flex-shrink-0"
+                  class="px-1.5 py-0.2 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60 font-black text-xs flex items-center gap-0.5 flex-shrink-0"
                 >
                   ★ {{ res.rating }}
                 </span>
               </div>
-              <p class="text-[10px] text-slate-400 truncate mt-0.5">
+              <p class="text-xs text-slate-400 truncate mt-0.5">
                 {{ res.formattedAddress }}
               </p>
             </div>
@@ -353,7 +383,7 @@ const onUnassignedDragChange = (evt: any) => {
             <button
               v-if="recentlyAddedId === res.id"
               type="button"
-              class="px-2 py-1 rounded-xl bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shadow-2xs"
+              class="px-2 py-1 rounded-xl bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow-2xs"
             >
               <Check class="w-3 h-3" />
               <span>Đã thêm</span>
@@ -377,17 +407,22 @@ const onUnassignedDragChange = (evt: any) => {
         class="mt-2.5 p-3 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center"
       >
         <p class="text-xs font-bold text-slate-700">Không tìm thấy địa điểm</p>
-        <p class="text-[10px] text-slate-400 mt-0.5 mb-2">Thử tìm theo từ khoá khác hoặc thêm tuỳ chỉnh:</p>
+        <p class="text-xs text-slate-400 mt-0.5 mb-2">Thử tên khác hoặc nhập tọa độ để thêm điểm.</p>
+        <div class="flex gap-2 my-2">
+          <input class="w-1/2 p-2 rounded-lg border text-xs" aria-label="Vĩ độ" placeholder="Vĩ độ" type="number" step="any" v-model.number="customLat" />
+          <input class="w-1/2 p-2 rounded-lg border text-xs" aria-label="Kinh độ" placeholder="Kinh độ" type="number" step="any" v-model.number="customLng" />
+        </div>
         <button
           type="button"
           class="px-3 py-1.5 bg-white border border-slate-200 hover:border-brand-blue text-brand-blue rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer"
+          :disabled="customLat === '' || customLng === ''"
           @click="
             handleAddSearchPlace({
               id: `custom-${Date.now()}`,
               placeName: searchQuery,
-              formattedAddress: plannerStore.tripDestination || 'Việt Nam',
-              latitude: 16.06,
-              longitude: 108.22,
+              formattedAddress: '',
+              latitude: Number(customLat),
+              longitude: Number(customLng),
               category: 'OTHER',
             })
           "
@@ -399,11 +434,11 @@ const onUnassignedDragChange = (evt: any) => {
       <!-- Nearby / Curated Suggestions for Destination (shown when searchQuery is empty) -->
       <div v-if="!searchQuery && nearbySuggestions.length > 0" class="mt-3">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-black text-slate-800 flex items-center gap-1">
+          <span class="text-xs font-black text-slate-800 flex items-center gap-1">
             <Compass class="w-3.5 h-3.5 text-brand-blue" />
             Gợi ý tại {{ plannerStore.tripDestination || 'điểm đến' }}
           </span>
-          <span class="text-[10px] text-slate-400 font-semibold">{{ nearbySuggestions.length }} địa điểm</span>
+          <span class="text-xs text-slate-400 font-semibold">{{ nearbySuggestions.length }} địa điểm</span>
         </div>
 
         <div class="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
@@ -415,9 +450,9 @@ const onUnassignedDragChange = (evt: any) => {
           >
             <div class="flex items-center gap-2 min-w-0 flex-1">
               <img
-                v-if="res.thumbnailUrl && !failedPhotos.has(res.thumbnailUrl)"
-                @error="res.thumbnailUrl && failedPhotos.add(res.thumbnailUrl)"
-                :src="res.thumbnailUrl"
+                v-if="previewPhoto(res)" loading="lazy"
+                @error="discardPhoto"
+                :src="previewPhoto(res)"
                 :alt="res.placeName"
                 class="w-8 h-8 rounded-lg object-cover border border-slate-200 flex-shrink-0"
               />
@@ -427,14 +462,14 @@ const onUnassignedDragChange = (evt: any) => {
 
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1">
-                  <p class="text-[11px] font-bold text-slate-800 truncate group-hover:text-brand-blue">
+                  <p class="text-xs font-bold text-slate-800 truncate group-hover:text-brand-blue">
                     {{ res.placeName }}
                   </p>
-                  <span v-if="res.rating" class="text-[9px] font-bold text-amber-700 bg-amber-50 px-1 rounded flex-shrink-0">
+                  <span v-if="res.rating" class="text-xs font-bold text-amber-700 bg-amber-50 px-1 rounded flex-shrink-0">
                     ★{{ res.rating }}
                   </span>
                 </div>
-                <p class="text-[9px] text-slate-400 truncate">{{ res.formattedAddress }}</p>
+                <p class="text-xs text-slate-400 truncate">{{ res.formattedAddress }}</p>
               </div>
             </div>
 
@@ -442,7 +477,7 @@ const onUnassignedDragChange = (evt: any) => {
             <button
               v-if="recentlyAddedId === res.id"
               type="button"
-              class="px-2 py-1 rounded-lg bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-0.5 flex-shrink-0"
+              class="px-2 py-1 rounded-lg bg-emerald-500 text-white text-xs font-bold flex items-center gap-0.5 flex-shrink-0"
             >
               <Check class="w-3 h-3" />
               <span>Đã thêm</span>
@@ -468,7 +503,7 @@ const onUnassignedDragChange = (evt: any) => {
           <Package class="w-4 h-4 text-emerald-600" />
           <h3 class="text-xs font-bold text-slate-800">Kho lưu tạm</h3>
         </div>
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200/60">
+        <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200/60">
           {{ plannerStore.unassignedPlaces.length }} địa điểm
         </span>
       </div>
@@ -513,8 +548,8 @@ const onUnassignedDragChange = (evt: any) => {
             class="h-32 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 p-4 text-center bg-white/50"
           >
             <Package class="w-6 h-6 mb-1 text-slate-300" />
-            <p class="text-[11px] font-bold text-slate-600">Kho tạm đang trống</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">Tìm kiếm ở trên hoặc kéo thả địa điểm vào đây</p>
+            <p class="text-xs font-bold text-slate-600">Kho tạm đang trống</p>
+            <p class="text-xs text-slate-400 mt-0.5">Tìm kiếm ở trên hoặc kéo thả địa điểm vào đây</p>
           </div>
         </template>
       </draggable>

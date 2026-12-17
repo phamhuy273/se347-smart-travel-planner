@@ -181,13 +181,13 @@ input {
   padding: 10px 12px;
   margin-top: 5px;
   min-height: 44px;
-  border: 1px solid #bbd7d0;
-  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
   background: white;
   font: inherit;
 }
 input:focus-visible {
-  outline: 3px solid #0284c7;
+  outline: 2px solid #0d9488;
   outline-offset: 2px;
 }
 [role='status'] {
@@ -213,8 +213,8 @@ ul {
   overflow: auto;
   overscroll-behavior: contain;
   background: white;
-  border: 1px solid #bbd7d0;
-  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
   margin-top: 5px;
   box-shadow: 0 8px 22px #164e4422;
 }

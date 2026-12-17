@@ -1,3 +1,5 @@
+import { tourismPhoto } from './verifiedPlacePhotos';
+import { straightLineKm } from '@/utils/distance.util';
 import axios from 'axios';
 import type { SearchPlaceResult, PlaceCategory, PlaceItem } from '@/types/planner.type';
 
@@ -233,7 +235,7 @@ export const DA_NANG_CURATED_PLACES: (Partial<PlaceItem> & { keywords: string[] 
     latitude: 16.0622,
     longitude: 108.2295,
     category: 'RESTAURANT',
-    rating: 4.5,
+    rating: undefined,
     reviewCount: 1830,
     openNow: true,
     hoursDescription: '17:30 - 24:00 hàng ngày',
@@ -312,18 +314,53 @@ export function inferCategory(types?: string[], name?: string, address?: string)
   return 'OTHER';
 }
 
-function getRandomCategoryPhoto(category: PlaceCategory, seed: number): string {
-  const pool = CATEGORY_STOCK_PHOTOS[category] || CATEGORY_STOCK_PHOTOS.OTHER;
-  return pool[seed % pool.length];
+const stockPhotos = new Set(Object.values(CATEGORY_STOCK_PHOTOS).flat());
+export function isPlacePhoto(url?: string): url is string {
+  return !!url && /^https?:\/\//i.test(url) && !stockPhotos.has(url);
 }
 
 // Memory cache for Goong Place Details to avoid repeat API hits
 const placeDetailCache = new Map<string, Partial<PlaceItem>>();
 
-/**
- * Lấy mô tả chi tiết bài viết và hình ảnh từ Wikipedia tiếng Việt (Miễn phí, chuẩn 100%)
- */
-async function fetchWikipediaSummary(placeName: string): Promise<{
+// Names with multiple meanings need a geographic match before using a photo.
+const dalat = new Map([
+  ['ho xuan huong', ['Hồ Xuân Hương (Đà Lạt)', 'c/c1/Xuan_Huong_Lake_08.jpg']],
+  ['quang truong lam vien', ['Quảng trường Lâm Viên', '6/60/Lâm_Viên_Đà_Lạt.JPG']],
+  ['thien vien truc lam', ['Thiền viện Trúc Lâm (Đà Lạt)', 'e/ee/Zen_Monastery_Truc_Lam_Da_Lat.JPG']],
+  ['ho tuyen lam', ['Hồ Tuyền Lâm', 'd/d5/Tuyen_Lam_Lake_01.jpg']],
+  ['san golf da lat', ['', '8/83/Dalat_Palace_Golf_Club_06.jpg']],
+]);
+
+type PhotoPlace = Pick<PlaceItem, 'placeName' | 'latitude' | 'longitude'>;
+function subjects(place: PhotoPlace) {
+  const nearDalat = Math.abs(place.latitude - 11.94) < .12 && Math.abs(place.longitude - 108.44) < .12;
+  return place.placeName.split(/\s+&\s+/).slice(0, 3).map(name => {
+    const local = tourismPhoto(name, place.latitude, place.longitude);
+    if (local) return { title: name.trim(), photo: local.url };
+    const entry = nearDalat && dalat.get(removeVietnameseTones(name));
+    return entry ? { title: entry[0], photo: 'https://upload.wikimedia.org/wikipedia/commons/' + encodeURI(entry[1]) }
+      : { title: name.trim(), photo: undefined };
+  });
+}
+
+export function knownPhotos(place: PhotoPlace) {
+  return subjects(place).map(item => item.photo).filter(isPlacePhoto);
+}
+
+// Request small Wikimedia previews for itinerary cards, with the source as fallback.
+export function cardPhotos(place: PhotoPlace) {
+  return knownPhotos(place).flatMap(url => {
+    if (url.startsWith('https://dalat-media.dev.unikom.vn/')) {
+      return [`https://dalat.geic.vn/_next/image?url=${encodeURIComponent(url)}&w=256&q=75`, url];
+    }
+    if (!url.includes('/wikipedia/commons/')) return [url];
+    const file = url.slice(url.lastIndexOf('/') + 1);
+    return [url.replace('/commons/', '/commons/thumb/') + '/330px-' + file, url];
+  });
+}
+
+async function fetchWikipediaSummary(placeName: string, language: 'vi' | 'en'): Promise<{
+  coordinates?: { lat: number; lon: number };
   extract?: string;
   photoUrl?: string;
   pageUrl?: string;
@@ -331,45 +368,21 @@ async function fetchWikipediaSummary(placeName: string): Promise<{
   if (!placeName || placeName.trim().length < 2) return null;
 
   try {
-    // 1. Tinh chỉnh từ khoá tìm kiếm: bỏ các tiền tố hành chính và hậu tố để tăng độ chính xác
-    const cleanName = placeName
-      .replace(/\s*-\s*.*$/, '')
-      .replace(/\s*\(.*\)$/, '')
-      .replace(/^(khu du lịch|quần thể|kdl|thành phố|tp\.|tỉnh|chùa|bãi biển|cầu|chợ|bảo tàng|di tích|núi|bán đảo|sân bay)\s+/i, '')
-      .trim();
-
-    let searchUrl = `https://vi.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
-      cleanName || placeName
-    )}&utf8=&format=json&origin=*`;
-
-    let searchRes = await axios.get(searchUrl, { timeout: 3500 });
-    let hits = searchRes.data?.query?.search || [];
-
-    if (hits.length === 0 && cleanName !== placeName) {
-      searchUrl = `https://vi.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
-        placeName
-      )}&utf8=&format=json&origin=*`;
-      searchRes = await axios.get(searchUrl, { timeout: 3500 });
-      hits = searchRes.data?.query?.search || [];
-    }
-
-    if (hits.length === 0) return null;
-
-    const bestTitle = hits[0].title;
-
+    const bestTitle = placeName.trim();
     // 2. Lấy tóm tắt chính thức từ Wikipedia REST API
-    const summaryUrl = `https://vi.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+    const summaryUrl = `https://${language}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
       bestTitle.replace(/\s+/g, '_')
     )}`;
     const summaryRes = await axios.get(summaryUrl, { timeout: 3500 });
     const data = summaryRes.data;
 
-    if (data && (data.extract || data.thumbnail?.source || data.originalimage?.source)) {
-      let photo = data.originalimage?.source || data.thumbnail?.source;
+    if (data && data.type !== 'disambiguation' && (data.extract || data.thumbnail?.source || data.originalimage?.source)) {
+      let photo = data.thumbnail?.source || data.originalimage?.source;
       if (photo && photo.toLowerCase().endsWith('.svg')) {
         photo = data.thumbnail?.source;
       }
       return {
+        coordinates: data.coordinates,
         extract: data.extract,
         photoUrl: photo,
         pageUrl: data.content_urls?.desktop?.page,
@@ -381,25 +394,44 @@ async function fetchWikipediaSummary(placeName: string): Promise<{
   return null;
 }
 
-function generateSmartTips(category: PlaceCategory, _name: string): string[] {
-  switch (category) {
-    case 'RESTAURANT':
-      return [
-        'Nên ghé vào khung giờ 11:00 - 12:30 hoặc 18:00 - 19:30 để có bàn đẹp và đồ ăn nóng hổi.',
-        'Đừng quên hỏi thử các món đặc sản hoặc best-seller được gợi ý tại quán.',
-      ];
-    case 'HOTEL':
-      return [
-        'Giờ nhận phòng tiêu chuẩn thường từ 14:00 và trả phòng trước 12:00 trưa hôm sau.',
-        'Hỏi lễ tân về dịch vụ thuê xe máy hoặc các tour tham quan liên kết trong ngày.',
-      ];
-    case 'ATTRACTION':
-    default:
-      return [
-        'Nên đến vào sáng sớm hoặc xế chiều (15:30 - 17:30) để chụp ảnh đẹp và tránh nắng gắt.',
-        'Khu vực xung quanh có bãi đỗ xe và nhiều điểm ăn uống, giải khát tiện lợi.',
-      ];
-  }
+type Summary = Awaited<ReturnType<typeof fetchWikipediaSummary>>;
+const summaries = new Map<string, Promise<Summary>>();
+let nextLookup = 0;
+function summary(title: string, language: 'vi' | 'en' = 'vi'): Promise<Summary> {
+  const key = language + ':' + title;
+  if (!title) return Promise.resolve(null);
+  const existing = summaries.get(key);
+  if (existing) return existing;
+  const delay = Math.max(0, nextLookup - Date.now());
+  nextLookup = Date.now() + delay + 350;
+  const request = new Promise<void>(resolve => setTimeout(resolve, delay))
+    .then(() => fetchWikipediaSummary(title, language))
+    .then(data => {
+      if (!data) setTimeout(() => summaries.delete(key), 60_000);
+      return data;
+    });
+  if (summaries.size >= 200) summaries.delete(summaries.keys().next().value!);
+  summaries.set(key, request);
+  return request;
+}
+
+export async function lookupPlaceMedia(place: PhotoPlace) {
+  const items = subjects(place);
+  const pages = await Promise.all(items.map(async item => {
+    const nearby = (page: Summary) => {
+      const c = page?.coordinates;
+      return !!c && straightLineKm(place.latitude, place.longitude, c.lat, c.lon) <= 2;
+    };
+    const vi = await summary(item.title);
+    const article = vi?.coordinates && !nearby(vi) ? null : vi;
+    if (item.photo || article?.photoUrl || !place.latitude || !place.longitude) return article;
+    const en = await summary(item.title, 'en');
+    return nearby(en) && en?.photoUrl
+      ? { ...article, photoUrl: en.photoUrl }
+      : article;
+  }));
+  const photos = pages.flatMap((page, i) => [items[i].photo, page?.photoUrl]).filter(isPlacePhoto);
+  return { photos, article: pages.find(page => page?.extract) };
 }
 
 export const goongService = {
@@ -431,11 +463,11 @@ export const goongService = {
         id: `curated-${idx}-${Date.now()}`,
         placeName: item.placeName || '',
         formattedAddress: item.formattedAddress || '',
-        latitude: item.latitude || 16.06,
-        longitude: item.longitude || 108.22,
-        thumbnailUrl: item.photos?.[0] || getRandomCategoryPhoto(item.category || 'ATTRACTION', idx),
+        latitude: item.latitude ?? NaN,
+        longitude: item.longitude ?? NaN,
+        thumbnailUrl: item.photos?.[0],
         category: item.category || 'ATTRACTION',
-        rating: item.rating || 4.8,
+        rating: item.rating,
         description: item.description,
         photos: item.photos,
         tips: item.tips,
@@ -457,7 +489,7 @@ export const goongService = {
         });
 
         const predictions = goongRes.data?.predictions || [];
-        predictions.forEach((pred: any, idx: number) => {
+        predictions.forEach((pred: any) => {
           const mainText = pred.structured_formatting?.main_text || pred.description;
           const secondaryText = pred.structured_formatting?.secondary_text || pred.description;
 
@@ -470,11 +502,11 @@ export const goongService = {
             fsqId: pred.place_id, // Lưu Goong place_id để lấy Detail
             placeName: mainText,
             formattedAddress: secondaryText,
-            latitude: 16.06, // Tạm thời, sẽ cập nhật toạ độ chuẩn khi lấy detail
-            longitude: 108.22,
-            thumbnailUrl: getRandomCategoryPhoto(category, idx),
+            latitude: NaN,
+            longitude: NaN,
+
             category,
-            rating: Number((4.5 + (idx % 5) * 0.1).toFixed(1)),
+
             description: `${mainText} - Địa điểm được đề xuất từ bản đồ Goong.io tại ${pred.compound?.province || 'Việt Nam'}.`,
           });
         });
@@ -503,7 +535,7 @@ export const goongService = {
         });
 
         const fsqItems = fsqRes.data?.results || [];
-        fsqItems.forEach((item: any, idx: number) => {
+        fsqItems.forEach((item: any) => {
           const name = item.name;
           if (seenNames.has(name.toLowerCase())) return;
           seenNames.add(name.toLowerCase());
@@ -524,12 +556,12 @@ export const goongService = {
             id: `fsq-${item.fsq_id}`,
             fsqId: item.fsq_id,
             placeName: name,
-            formattedAddress: item.location?.formatted_address || item.location?.address || 'Đà Nẵng, Việt Nam',
-            latitude: item.geocodes?.main?.latitude || 16.06,
-            longitude: item.geocodes?.main?.longitude || 108.22,
-            thumbnailUrl: photoUrl || getRandomCategoryPhoto(cat, idx),
+            formattedAddress: item.location?.formatted_address || item.location?.address || '',
+            latitude: item.geocodes?.main?.latitude ?? NaN,
+            longitude: item.geocodes?.main?.longitude ?? NaN,
+            thumbnailUrl: photoUrl,
             category: cat,
-            rating: item.rating ? Number((item.rating / 2).toFixed(1)) : 4.5,
+            rating: item.rating ? Number((item.rating / 2).toFixed(1)) : undefined,
             description: item.description,
           });
         });
@@ -561,7 +593,7 @@ export const goongService = {
           if (!coords || coords.length < 2) return;
           const [lon, lat] = coords;
 
-          const addrParts = [prop.housenumber, prop.street, prop.district, prop.city || 'Đà Nẵng', prop.country]
+          const addrParts = [prop.housenumber, prop.street, prop.district, prop.city || prop.state, prop.country]
             .filter(Boolean)
             .join(', ');
 
@@ -571,12 +603,12 @@ export const goongService = {
           results.push({
             id: `osm-${prop.osm_id || idx}-${Date.now()}`,
             placeName: name,
-            formattedAddress: addrParts || 'Đà Nẵng, Việt Nam',
+            formattedAddress: addrParts,
             latitude: lat,
             longitude: lon,
-            thumbnailUrl: getRandomCategoryPhoto(cat, idx),
+
             category: cat,
-            rating: Number((4.3 + (idx % 6) * 0.1).toFixed(1)),
+
             description: `${name} được ghi nhận tại ${prop.city || 'Việt Nam'}.`,
           });
         });
@@ -593,25 +625,24 @@ export const goongService = {
    */
   async getPlaceDetails(place: PlaceItem | SearchPlaceResult): Promise<Partial<PlaceItem>> {
     const placeId = place.fsqId || place.id;
+    const cacheKey = JSON.stringify([placeId, place.placeName, place.latitude, place.longitude, place.formattedAddress]);
 
     // Check memory cache
-    if (placeDetailCache.has(placeId)) {
-      return placeDetailCache.get(placeId)!;
+    if (placeDetailCache.has(cacheKey)) {
+      return placeDetailCache.get(cacheKey)!;
     }
 
     // 1. Khớp với Curated Database nếu có tên tương đồng (Đà Nẵng & Hội An)
     const normPlaceName = removeVietnameseTones(place.placeName);
     const matched = DA_NANG_CURATED_PLACES.find((c) => {
       const normCurated = removeVietnameseTones(c.placeName || '');
-      return normCurated.includes(normPlaceName) || normPlaceName.includes(normCurated);
+      return normCurated === normPlaceName && Math.abs(place.latitude - Number(c.latitude)) < .02
+        && Math.abs(place.longitude - Number(c.longitude)) < .02;
     });
 
     if (matched) {
       const res: Partial<PlaceItem> = {
-        rating: matched.rating,
-        reviewCount: matched.reviewCount,
-        openNow: matched.openNow,
-        hoursDescription: matched.hoursDescription,
+        formattedAddress: matched.formattedAddress,
         description: matched.description,
         photos: matched.photos,
         tips: matched.tips,
@@ -620,21 +651,21 @@ export const goongService = {
         latitude: matched.latitude || place.latitude,
         longitude: matched.longitude || place.longitude,
       };
-      placeDetailCache.set(placeId, res);
+      placeDetailCache.set(cacheKey, res);
       return res;
     }
 
     const isGoongKeyValid = GOONG_API_KEY && GOONG_API_KEY.trim().length > 5 && !GOONG_API_KEY.includes('your_');
 
     // 2. Lấy toạ độ và thông tin chuẩn từ Goong.io Place Detail API
-    let goongLat = place.latitude || 16.06;
-    let goongLng = place.longitude || 108.22;
+    let goongLat = place.latitude;
+    let goongLng = place.longitude;
     let goongAddress = place.formattedAddress || '';
     let goongName = place.placeName || '';
     let goongCategory = place.category || 'ATTRACTION';
     const goongPhotos: string[] = [];
 
-    if (isGoongKeyValid && placeId && !placeId.startsWith('curated-') && !placeId.startsWith('osm-') && !placeId.startsWith('fsq-')) {
+    if (isGoongKeyValid && place.fsqId && !Number.isFinite(place.latitude) && placeId && !placeId.startsWith('curated-') && !placeId.startsWith('osm-') && !placeId.startsWith('fsq-')) {
       try {
         const res = await axios.get('https://rsapi.goong.io/Place/Detail', {
           params: {
@@ -664,43 +695,35 @@ export const goongService = {
     }
 
     // 3. Tự động lấy bài viết giới thiệu & hình ảnh thực tế từ Wikipedia tiếng Việt
-    const wikiData = await fetchWikipediaSummary(goongName);
+    const [media, nearby] = await Promise.all([
+      lookupPlaceMedia({ placeName: goongName, latitude: goongLat, longitude: goongLng }),
+      isGoongKeyValid && !goongAddress.trim() && Number.isFinite(goongLat) && Number.isFinite(goongLng)
+        ? axios.get('https://rsapi.goong.io/Geocode', {
+            params: { latlng: `${goongLat},${goongLng}`, api_key: GOONG_API_KEY }, timeout: 3500,
+          }).then(response => {
+            // A nearby business is not necessarily the selected place.
+            const area = response.data?.results?.[0]?.compound;
+            return [area?.commune, area?.district, area?.province].filter(Boolean).join(', ');
+          }).catch(() => undefined)
+        : undefined,
+    ]);
 
-    // Xử lý ảnh: ưu tiên ảnh Wikipedia thực tế + ảnh Goong + stock photo dự phòng
-    const stockPhotos = CATEGORY_STOCK_PHOTOS[goongCategory] || CATEGORY_STOCK_PHOTOS.OTHER;
-    const finalPhotos: string[] = [];
-    if (wikiData?.photoUrl) finalPhotos.push(wikiData.photoUrl);
-    if (goongPhotos.length > 0) finalPhotos.push(...goongPhotos);
-    if (place.thumbnailUrl) finalPhotos.push(place.thumbnailUrl);
-    stockPhotos.forEach((p) => finalPhotos.push(p));
-    const uniquePhotos = Array.from(new Set(finalPhotos.filter(Boolean))).slice(0, 5);
-
-    // Mô tả: Ưu tiên trích dẫn bách khoa toàn thư Wikipedia, nếu không có thì tự sinh câu tự nhiên
-    const description = wikiData?.extract || (
-      goongCategory === 'RESTAURANT'
-        ? `${goongName} là địa điểm ẩm thực nổi bật tại ${goongAddress || 'Việt Nam'}. Quán phục vụ nhiều món ăn thơm ngon, thu hút đông đảo thực khách và khách du lịch ghé thưởng thức.`
-        : goongCategory === 'HOTEL'
-        ? `${goongName} tọa lạc tại ${goongAddress || 'Việt Nam'}, sở hữu vị trí thuận tiện để di chuyển đến các điểm tham quan cùng dịch vụ lưu trú tiện nghi, thoải mái.`
-        : `${goongName} là điểm tham quan hấp dẫn tọa lạc tại ${goongAddress || 'Việt Nam'}. Đây là tọa độ check-in yêu thích của nhiều du khách khi khám phá thành phố.`
-    );
-
+    const wikiData = media.article;
+    const photos = [...media.photos, ...goongPhotos, place.thumbnailUrl].filter(isPlacePhoto);
     const parsedData: Partial<PlaceItem> = {
       placeName: goongName,
       formattedAddress: goongAddress,
+      nearbyAddress: typeof nearby === "string" ? nearby : undefined,
       latitude: goongLat,
       longitude: goongLng,
       category: goongCategory,
-      rating: place.rating || 4.7,
-      reviewCount: 280,
-      openNow: true,
-      hoursDescription: goongCategory === 'RESTAURANT' ? '08:00 - 22:30 hàng ngày' : '07:30 - 21:00 hàng ngày',
-      description,
-      photos: uniquePhotos,
-      tips: generateSmartTips(goongCategory, goongName),
+      rating: place.rating,
+      description: wikiData?.extract || place.description,
+      photos: [...new Set(photos)],
       website: wikiData?.pageUrl || undefined,
     };
 
-    placeDetailCache.set(placeId, parsedData);
+    if (Number.isFinite(goongLat) && Number.isFinite(goongLng)) placeDetailCache.set(cacheKey, parsedData);
     return parsedData;
   },
 

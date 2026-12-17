@@ -143,7 +143,7 @@ const handleDelete = async (item: ChecklistItemApi) => {
           </div>
           <div>
             <h2 class="text-sm font-extrabold text-slate-900">Checklist Hành lý</h2>
-            <p class="text-[11px] text-slate-500">Đã chuẩn bị {{ doneCount }}/{{ items.length }} ({{ progressPercent }}%)</p>
+            <p class="text-xs text-slate-500">Đã chuẩn bị {{ doneCount }}/{{ items.length }} ({{ progressPercent }}%)</p>
           </div>
         </div>
         <button
@@ -210,7 +210,7 @@ const handleDelete = async (item: ChecklistItemApi) => {
         </div>
 
         <div v-else v-for="(catItems, catName) in groupedItems" :key="catName" class="space-y-1.5">
-          <h3 class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider px-1">{{ catName }}</h3>
+          <h3 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider px-1">{{ catName }}</h3>
           <div
             v-for="item in catItems"
             :key="item.id"

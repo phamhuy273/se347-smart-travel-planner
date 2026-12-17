@@ -108,10 +108,10 @@ const handleNotificationClick = async (item: any) => {
 };
 
 const menuItems = [
-  { name: 'Trang chủ', path: '/dashboard', icon: Home },
-  { name: 'Chuyến đi của tôi', path: '/trips', icon: Map },
-  { name: 'Khám phá', path: '/explore', icon: Compass },
-  { name: 'Bản đồ thế giới', path: '/map', icon: Globe },
+  { name: 'Trang chủ', short: 'Trang chủ', path: '/dashboard', icon: Home },
+  { name: 'Chuyến đi của tôi', short: 'Chuyến đi', path: '/trips', icon: Map },
+  { name: 'Khám phá', short: 'Khám phá', path: '/explore', icon: Compass },
+  { name: 'Bản đồ thế giới', short: 'Bản đồ', path: '/map', icon: Globe },
 ];
 
 const handleLogout = async () => {
@@ -177,7 +177,7 @@ const handleLogout = async () => {
             <Bell class="w-4 h-4" />
             <span
               v-if="notificationStore.unreadCount > 0"
-              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-brand-orange text-white text-[10px] font-extrabold rounded-full ring-2 ring-white flex items-center justify-center"
+              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-brand-orange text-white text-xs font-extrabold rounded-full ring-2 ring-white flex items-center justify-center"
             >
               {{ notificationStore.unreadCount > 9 ? '9+' : notificationStore.unreadCount }}
             </span>
@@ -194,7 +194,7 @@ const handleLogout = async () => {
               <button
                 v-if="notificationStore.unreadCount > 0"
                 type="button"
-                class="text-[11px] font-semibold text-teal-600 hover:underline flex items-center gap-1 cursor-pointer"
+                class="text-xs font-semibold text-teal-600 hover:underline flex items-center gap-1 cursor-pointer"
                 @click="notificationStore.markAllRead()"
               >
                 <CheckCheck class="w-3.5 h-3.5" />
@@ -289,18 +289,18 @@ const handleLogout = async () => {
 
     <!-- 2. BODY -->
     <div
-      class="flex-1 flex min-h-0 relative bg-cover bg-center overflow-hidden px-2 sm:px-4 py-3 sm:py-4 gap-2 sm:gap-4"
+      class="flex-1 flex max-md:flex-col-reverse min-h-0 relative bg-cover bg-center overflow-hidden px-2 sm:px-4 py-3 sm:py-4 gap-2 sm:gap-4"
       :style="{ backgroundImage: `url(${dashboardBg})` }"
     >
       <aside
-        class="max-md:!w-12 max-md:!p-1 flex-shrink-0 relative rounded-2xl shadow-md flex flex-col justify-between text-white z-20 overflow-hidden bg-cover bg-center transition-[width,padding] duration-250 ease-in-out border border-white/40"
+        class="mobile-dock flex-shrink-0 relative rounded-2xl shadow-md flex flex-col justify-between text-white z-20 overflow-hidden bg-cover bg-center transition-[width,padding] duration-250 ease-in-out border border-white/40"
         :class="sidebarCollapsed ? 'w-16 p-2' : 'w-52 p-3'"
         :style="{ backgroundImage: `url(${sidebarBg})` }"
       >
         <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-b from-sky-950/60 via-slate-900/45 to-slate-950/55"></div>
         <!-- Navigation Menu -->
-        <div class="relative z-10 space-y-3 pt-2">
-          <nav class="space-y-1.5">
+        <div class="relative z-10 space-y-3 md:pt-2">
+          <nav aria-label="Điều hướng chính" class="grid grid-cols-4 gap-1 md:block md:space-y-1.5">
             <router-link
               v-for="item in menuItems"
               :key="item.path"
@@ -319,7 +319,8 @@ const handleLogout = async () => {
                 :is="item.icon"
                 :class="['w-4 h-4 flex-shrink-0', isMenuActive(item.path) ? 'text-teal-600' : 'text-white']"
               />
-              <span v-if="!sidebarCollapsed" class="whitespace-nowrap max-md:sr-only">{{ item.name }}</span>
+              <span v-if="!sidebarCollapsed" class="whitespace-nowrap max-md:hidden">{{ item.name }}</span>
+              <span class="md:hidden">{{ item.short }}</span>
             </router-link>
           </nav>
         </div>
@@ -347,3 +348,24 @@ const handleLogout = async () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  aside.mobile-dock {
+    width: 100%;
+    padding: 4px;
+    margin-bottom: env(safe-area-inset-bottom);
+    background: #103c48 !important;
+  }
+  .mobile-dock > [aria-hidden] { display: none; }
+  .mobile-dock nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 0;
+    font-size: 12px;
+    line-height: 16px;
+    border-radius: 12px;
+  }
+}
+</style>
