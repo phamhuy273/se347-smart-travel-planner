@@ -2,6 +2,13 @@
 
 # TripPlanner
 
+![Vue 3 · Vite 6](https://img.shields.io/badge/Vue%203-Vite%206-087f69?style=flat-square)
+![Node.js 20 · NestJS 11](https://img.shields.io/badge/Node.js%2020-NestJS%2011-bf3151?style=flat-square)
+![Python 3.11+ · FastAPI](https://img.shields.io/badge/Python%203.11%2B-FastAPI-087f8c?style=flat-square)
+![PostgreSQL 16 · Prisma 6](https://img.shields.io/badge/PostgreSQL%2016-Prisma%206-326791?style=flat-square)
+![LangGraph · Gemini](https://img.shields.io/badge/LangGraph-Gemini-7652b4?style=flat-square)
+![License · MIT](https://img.shields.io/badge/License-MIT-328449?style=flat-square)
+
 **Lên lịch du lịch cùng bạn bè, từ ý tưởng đầu tiên đến bản đồ từng ngày.**
 
 [Chạy dự án](#setup) · [Multi-Agent](#agents) · [Dữ liệu thật](#live) · [Cấu trúc mã nguồn](#repo) · [Kiểm thử](#checks)
