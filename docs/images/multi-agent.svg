@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1344" height="840" viewBox="0 0 1344 840" role="img" aria-labelledby="title desc">
+<title id="title">TripPlanner · Luồng lập lịch Multi-Agent</title>
+<desc id="desc">Vue gửi yêu cầu qua NestJS đến FastAPI. LangGraph điều phối chọn điểm, xếp lịch, dự toán và kiểm tra. Lịch được sửa tối đa hai vòng. Người dùng xác nhận trước khi lưu PostgreSQL.</desc>
+<defs>
+  <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V12" stroke="#148679" opacity=".12" stroke-width="2"/></pattern>
+  <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#24445a" stroke-width="1.5" stroke-linejoin="round"/></marker>
+</defs>
+<style>text{font-family:'Segoe UI',Arial,sans-serif;fill:#152f46}.label{font-size:18px;font-weight:700;letter-spacing:1px;fill:#096b65}.name{font-size:23px;font-weight:700}.detail{font-size:18px;fill:#355468}.wire{stroke:#24445a;stroke-width:2.6;fill:none;stroke-linejoin:round;marker-end:url(#arrow)}</style>
+<rect width="1344" height="840" rx="24" fill="#fffefa"/>
+<rect x="8" y="8" width="1328" height="824" rx="22" fill="none" stroke="#294758" stroke-width="2"/>
+<text x="44" y="64" font-size="36" font-weight="750">TripPlanner <tspan fill="#0b776b">/ Multi-Agent</tspan></text>
+<text x="1296" y="61" text-anchor="end" class="label">TỪ YÊU CẦU ĐẾN LỊCH TRÌNH</text>
+<path d="M44 88H1300" stroke="#cddbdc" stroke-width="2"/>
+<rect x="48" y="118" width="332" height="94" rx="18" fill="#e8f1fc" stroke="#4876a6" stroke-width="2"/>
+<text x="214" y="157" text-anchor="middle" class="name">Vue 3 · Trợ lý AI</text>
+<text x="214" y="187" text-anchor="middle" class="detail">Ngày đi, sở thích, ngân sách</text>
+<rect x="506" y="118" width="332" height="94" rx="18" fill="#e8f1fc" stroke="#4876a6" stroke-width="2"/>
+<text x="672" y="157" text-anchor="middle" class="name">NestJS · Preview</text>
+<text x="672" y="187" text-anchor="middle" class="detail">Xác thực JWT và kiểm tra đầu vào</text>
+<rect x="964" y="118" width="332" height="94" rx="18" fill="#e8f1fc" stroke="#4876a6" stroke-width="2"/>
+<text x="1130" y="157" text-anchor="middle" class="name">FastAPI · Pydantic</text>
+<text x="1130" y="187" text-anchor="middle" class="detail">POST /api/v2/plans</text>
+<path d="M380 165H502" class="wire"/>
+<path d="M838 165H960" class="wire"/>
+<rect x="32" y="266" width="1280" height="366" rx="18" fill="#eff9f5" stroke="#65aa9f" stroke-width="2"/>
+<rect x="32" y="266" width="1280" height="366" rx="18" fill="url(#hatch)" stroke="none" stroke-width="2"/>
+<text x="672" text-anchor="middle" y="310" class="name" style="fill:#096b65">LangGraph · Coordinator V2</text>
+<path d="M1130 212V239H166V356" class="wire"/>
+<rect x="56" y="360" width="220" height="94" rx="18" fill="#c9f1e6" stroke="#21827b" stroke-width="2"/>
+<text x="166" y="399" text-anchor="middle" class="name">Chọn điểm</text>
+<text x="166" y="429" text-anchor="middle" class="detail">poi_agent</text>
+<path d="M276 407h29" class="wire"/>
+<rect x="309" y="360" width="220" height="94" rx="18" fill="#c9f1e6" stroke="#21827b" stroke-width="2"/>
+<text x="419" y="399" text-anchor="middle" class="name">Xếp lịch</text>
+<text x="419" y="429" text-anchor="middle" class="detail">planning_agent</text>
+<path d="M529 407h29" class="wire"/>
+<rect x="562" y="360" width="220" height="94" rx="18" fill="#c9f1e6" stroke="#21827b" stroke-width="2"/>
+<text x="672" y="399" text-anchor="middle" class="name">Dự toán</text>
+<text x="672" y="429" text-anchor="middle" class="detail">budget_agent</text>
+<path d="M782 407h29" class="wire"/>
+<rect x="815" y="360" width="220" height="94" rx="18" fill="#ffebc5" stroke="#c37b25" stroke-width="2"/>
+<text x="925" y="399" text-anchor="middle" class="name">Kiểm tra</text>
+<text x="925" y="429" text-anchor="middle" class="detail">validator</text>
+<path d="M1035 407h29" class="wire"/>
+<rect x="1068" y="360" width="220" height="94" rx="18" fill="#c9f1e6" stroke="#21827b" stroke-width="2"/>
+<text x="1178" y="399" text-anchor="middle" class="name">Kết quả</text>
+<text x="1178" y="429" text-anchor="middle" class="detail">finalize</text>
+<path d="M925 454V495H419V458" class="wire"/>
+<text x="672" y="485" text-anchor="middle" class="detail">Chỉnh lịch · tối đa 2 vòng</text>
+<path d="M166 454V532H1178V458" class="wire"/>
+<text x="672" y="525" text-anchor="middle" class="detail">Không tìm thấy điểm phù hợp</text>
+<text x="370" y="578" text-anchor="middle" class="label">OpenRouteService  ·  Địa điểm và tuyến đường</text><text x="972" y="578" class="label" text-anchor="middle">Gemini  ·  Hiểu ghi chú và đề xuất lịch</text>
+<text x="370" y="606" text-anchor="middle" class="detail">SQLite FTS5  ·  Tra cứu tài liệu</text><text x="972" y="606" class="detail" text-anchor="middle">Valhalla  ·  Định tuyến xe máy khi cấu hình</text>
+<path d="M1288 407H1322V660H214V694" class="wire"/>
+<rect x="48" y="698" width="332" height="94" rx="18" fill="#fff1d8" stroke="#ce8d41" stroke-width="2"/>
+<text x="214" y="737" text-anchor="middle" class="name">Xem trước</text>
+<text x="214" y="767" text-anchor="middle" class="detail">Chi phí, lịch từng ngày, cảnh báo</text>
+<rect x="506" y="698" width="332" height="94" rx="18" fill="#e8f1fc" stroke="#4876a6" stroke-width="2"/>
+<text x="672" y="737" text-anchor="middle" class="name">NestJS · Apply</text>
+<text x="672" y="767" text-anchor="middle" class="detail">Kiểm tra người dùng và thời hạn</text>
+<rect x="964" y="698" width="332" height="94" rx="18" fill="#e8f1fc" stroke="#4876a6" stroke-width="2"/>
+<text x="1130" y="737" text-anchor="middle" class="name">PostgreSQL</text>
+<text x="1130" y="767" text-anchor="middle" class="detail">Prisma ghi trong một giao dịch</text>
+<path d="M380 745H502" class="wire"/>
+<text x="443" y="730" text-anchor="middle" class="detail">Xác nhận</text>
+<path d="M838 745H960" class="wire"/>
+</svg>

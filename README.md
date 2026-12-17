@@ -1,205 +1,229 @@
-# 🌍 TripPlanner (Wanderflow) — Nền Tảng Lập Lịch Trình Du Lịch Thông Minh
+<div align="center">
 
-> **Môn học:** SE347 - Công nghệ Web và Ứng dụng  
-> **Giảng viên hướng dẫn:** ThS. Trần Thị Hồng Yến  
-> **Kiến trúc:** Monorepo (NestJS Backend + Vue 3 Frontend + PostgreSQL 16)
+# TripPlanner
 
----
+**Lên lịch du lịch cùng bạn bè, từ ý tưởng đầu tiên đến bản đồ từng ngày.**
 
-##  1. Kiến Trúc Công Nghệ (Tech Stack)
+[Chạy dự án](#setup) · [Multi-Agent](#agents) · [Dữ liệu thật](#live) · [Cấu trúc mã nguồn](#repo) · [Kiểm thử](#checks)
 
-* **Backend:** [NestJS](https://nestjs.com/) (TypeScript), RESTful API, Global Exception Filters, Transform Interceptors.
-* **Database & ORM:** [PostgreSQL 16](https://www.postgresql.org/) (Docker), [Prisma ORM](https://www.prisma.io/) (11 bảng CSDL chuẩn 3NF).
-* **Authentication:** JWT (JSON Web Token), Passport-JWT, Bcrypt hashing.
-* **Media & Cloud Storage:** [Cloudinary](https://cloudinary.com/) SDK cho tải ảnh Avatar và Cover chuyến đi.
-* **Frontend:** [Vue 3](https://vuejs.org/) (Composition API, `<script setup lang="ts">`), [Vite](https://vitejs.dev/).
-* **Styling:** [Tailwind CSS](https://tailwindcss.com/) (chuẩn màu Figma: Brand Orange `#F97316`, Ocean Blue `#0284C7`, Slate `#F8FAFC`).
-* **State & Routing:** [Pinia](https://pinia.vuejs.org/), [Vue Router 4](https://router.vuejs.org/) (2 Layouts: `MainLayout` & `PlannerLayout`).
-* **Bản đồ & Kéo thả (Module 3):** [Mapbox GL JS](https://www.mapbox.com/) & [vuedraggable](https://github.com/SortableJS/vue.draggable.next) (kéo thả với thuật toán Fractional Indexing).
-* **CI/CD & DevOps:** Docker Compose, GitHub Actions CI Workflow (`.github/workflows/ci.yml`).
+</div>
 
----
+Bạn có thể tự kéo thả điểm dừng hoặc nhờ trợ lý lập lịch theo ngày đi, ngân sách và sở thích. Cả nhóm cùng chỉnh sửa trên bản đồ, chuẩn bị hành lý và xuất lịch trình thành PDF.
 
-## 📁 2. Cấu Trúc Thư Mục Monorepo
+| Khi bạn muốn | TripPlanner hỗ trợ |
+| --- | --- |
+| Tìm ý tưởng | Khám phá lịch trình công khai, lưu hoặc sao chép chuyến đi. |
+| Lên lịch | Chọn điểm dừng, sắp xếp theo ngày, xem tuyến đường và thời gian di chuyển ước tính. |
+| Đi cùng nhóm | Mời thành viên, phân quyền xem hoặc chỉnh sửa, nhận cập nhật qua Socket.IO. |
+| Mang lịch trình theo | Theo dõi danh sách hành lý, xuất PDF có liên kết bản đồ cho từng điểm. |
 
-```
-se347-smart-travel-planner/
-├── .github/
-│   ├── workflows/
-│   │   └── ci.yml               # GitHub Actions CI tự động kiểm tra build BE & FE
-│   └── pull_request_template.md # Mẫu Pull Request chuẩn doanh nghiệp
-├── backend/                     # Source code Backend (NestJS + Prisma)
-│   ├── prisma/
-│   │   └── schema.prisma        # Lược đồ CSDL chi tiết 11 bảng
-│   └── src/
-│       ├── common/              # Bộ lọc lỗi, interceptor, upload cloudinary
-│       ├── modules/             # Các module nghiệp vụ (auth, trips, places)
-│       ├── prisma/              # PrismaService kết nối database
-│       └── main.ts              # Entrypoint (CORS, ValidationPipe, Prefix api/v1)
-├── frontend/                    # Source code Frontend (Vue 3 + Vite + Tailwind)
-│   └── src/
-│       ├── components/common/   # BaseButton, BaseInput chuẩn Figma
-│       ├── layouts/             # MainLayout (Màn 4 & 5) & PlannerLayout (Màn 6)
-│       ├── router/              # Cấu hình định tuyến và phân quyền
-│       ├── services/            # Axios API Client có Interceptor
-│       └── views/               # Landing, Login, Register, Dashboard, Trips, Planner
-├── docker-compose.yml           # Khởi chạy PostgreSQL 16 (Port 5434)
-├── .env.example                 # File cấu hình mẫu biến môi trường
-├── .gitignore                   # Cấu hình Git bỏ qua file rác
-└── README.md                    # Tài liệu hướng dẫn & quy chuẩn dự án
-```
+<a id="agents"></a>
+## Trợ lý Multi-Agent
 
----
+Ví dụ, với **2 người đi từ Hà Nội đến Ninh Bình trong 2 ngày, ngân sách nhóm 5 triệu đồng**, hệ thống cần chọn điểm hợp sở thích, tính cả thời gian đi lại và kiểm tra chi phí. Ba agent chia nhau các việc này. **LangGraph** quản lý thứ tự thực hiện và quyết định khi nào cần sửa lịch.
 
-## 🚀 3. Hướng Dẫn Cài Đặt & Chạy Dự Án (Local Development)
+[![Sơ đồ Multi-Agent từ yêu cầu đến bản xem trước và bước lưu chuyến đi](docs/images/multi-agent.png)](docs/images/multi-agent.svg)
 
-### Bước 1: Chuẩn bị biến môi trường
-Copy file cấu hình mẫu `.env.example` thành file `.env` ở cả thư mục gốc và thư mục `backend/`:
-```bash
-cp .env.example .env
-cp .env.example backend/.env
+[Xem sơ đồ SVG](docs/images/multi-agent.svg) · [Mã điều phối](ai-service/app/agents/coordinator_v2.py) · [Yêu cầu mẫu](ai-service/examples/v2/plan_request.json) · [Phản hồi mẫu](ai-service/examples/v2/plan_response.json)
+
+| Bước | Vai trò trong lịch trình |
+| --- | --- |
+| **Chọn điểm** · `poi_agent` | Xác định địa danh, lọc điểm tham quan theo sở thích. SQLite FTS5 hỗ trợ tra cứu tài liệu. Nếu thiếu dữ liệu, hệ thống chuyển thẳng đến bước tổng hợp. |
+| **Xếp lịch** · `planning_agent` | Đề xuất thứ tự ghé thăm và giờ đến. Gemini có thể hỗ trợ đề xuất lịch. Khi không dùng mô hình, bộ lập lịch theo quy tắc vẫn hoạt động. |
+| **Dự toán** · `budget_agent` | Tính chi phí dự kiến cho cả nhóm và đối chiếu với ngân sách. Mức giá tham khảo có thể khác giá tại điểm đến. |
+| **Kiểm tra** · `validator` | Kiểm tra tính khả thi. Khi cần, trả lịch về bước xếp lịch để sửa **tối đa 2 vòng**, sau đó đánh giá lại. |
+| **Tổng hợp** · `finalize` | Trả lịch từng ngày, chi phí, nguồn dữ liệu và cảnh báo để người dùng xem lại. |
+
+**Xem trước và lưu là hai thao tác riêng.** Vue gọi `POST /api/v1/trips/ai/preview` với JWT. NestJS chuyển yêu cầu sang `POST /api/v2/plans` của FastAPI. Bản nháp nằm trong bộ nhớ backend tối đa **15 phút**. Khi người dùng xác nhận, `POST /api/v1/trips/ai/apply` nhận `draftId`, kiểm tra người sở hữu và ghi chuyến đi bằng Prisma. Nếu backend khởi động lại, hãy tạo bản xem trước mới.
+
+<a id="setup"></a>
+## Chạy dự án trên máy cá nhân
+
+Cần **Node.js 20.x**, npm và Docker Compose v2. Dùng **Python 3.11+** nếu chạy dịch vụ AI trực tiếp. Các lệnh dưới đây dùng PowerShell. Mỗi terminal bắt đầu tại thư mục gốc của repo.
+
+### 1. Lấy mã nguồn và tạo cấu hình
+
+```powershell
+git clone https://github.com/phamhuy273/se347-smart-travel-planner.git
+Set-Location se347-smart-travel-planner
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-### Bước 2: Khởi chạy Database bằng Docker
-Đảm bảo đã bật **Docker Desktop**, sau đó chạy lệnh tại thư mục gốc:
-```bash
-docker compose up -d
-```
-> Database PostgreSQL sẽ chạy tại cổng `5434` (để tránh xung đột với các service Postgres mặc định cổng 5432 trên máy).
+Trong `.env` ở thư mục gốc, thay `JWT_SECRET` bằng chuỗi ngẫu nhiên riêng. Giữ `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` và `POSTGRES_PORT` khớp với `DATABASE_URL`. Để thử AI bằng dữ liệu có sẵn, thêm ba dòng sau.
 
-### Bước 3: Cài đặt & Chạy Backend (NestJS)
-```bash
-cd backend
-npm install
+```dotenv
+SE214_ENV=development
+SE214_DATA_MODE=fixture
+SE214_PREFERENCE_INTERPRETER=0
+```
+
+```powershell
+if (!(Test-Path backend/.env)) { Copy-Item .env backend/.env }
+docker compose --profile ai up -d --build postgres ai-service
+docker compose --profile ai ps
+```
+
+Đợi PostgreSQL báo `healthy`. Docker chạy **PostgreSQL và FastAPI**. Hai phần còn lại chạy ở các terminal riêng. Nếu chỉ cần lập lịch thủ công, dùng `docker compose up -d postgres`.
+
+> Vite đọc `.env` ở gốc. NestJS ưu tiên `backend/.env` rồi mới đọc `.env` ở gốc. Prisma CLI chạy trong `backend/` cần `DATABASE_URL` tại đó. Nếu đổi cổng database, cập nhật cả hai nơi. Không commit file `.env` hoặc đặt bí mật trong biến `VITE_*`.
+
+### 2. Khởi động backend
+
+```powershell
+Set-Location backend
+npm ci
 npx prisma generate
-npx prisma migrate dev
+npx prisma migrate deploy
 npm run start:dev
 ```
-> Server API Backend sẽ chạy tại: `http://localhost:3000/api/v1`
 
-### Bước 4: Cài đặt & Chạy Frontend (Vue 3)
-Mở một cửa sổ Terminal mới:
-```bash
-cd frontend
-npm install
+### 3. Khởi động frontend
+
+```powershell
+Set-Location frontend
+npm ci
 npm run dev
 ```
-> Ứng dụng Web sẽ chạy tại: `http://localhost:5173`
 
----
+| Dịch vụ | Địa chỉ mặc định | Kiểm tra |
+| --- | --- | --- |
+| Vue 3, Vite, Pinia, Tailwind CSS | [localhost:5173](http://localhost:5173) | Mở trang chủ |
+| NestJS, Prisma, Socket.IO | [localhost:3000/api/docs](http://localhost:3000/api/docs) | Xem API trên Swagger |
+| FastAPI, Pydantic, LangGraph | [127.0.0.1:8000/healthz](http://127.0.0.1:8000/healthz) | Nhận `{"status":"ok"}` |
+| PostgreSQL 16 | `localhost:5432` | Kiểm tra trạng thái container |
 
-##  4. Quy Chuẩn Làm Việc Git & GitHub (Tránh Conflict)
+### 4. Thử một lịch trình không cần API key
 
-Để tránh tình trạng đè code, conflict và làm hỏng nhánh chung, toàn bộ thành viên **bắt buộc tuân thủ 100%** quy trình dưới đây:
+Lệnh này gọi trực tiếp FastAPI bằng [dữ liệu mẫu](ai-service/app/data/dev_fixture). Bạn có thể kiểm tra riêng phần AI trước khi đăng nhập web.
 
-###  4.1. Ba Điều Cấm
-1.  **KHÔNG** bao giờ được `git push` trực tiếp lên nhánh `main` hoặc `develop`. Mọi code mới phải đi qua Pull Request.
-2.  **KHÔNG** commit các file cấu hình môi trường cá nhân (`.env`), file rác hệ điều hành, hay thư mục thư viện (`node_modules/`, `dist/`).
-3.  **KHÔNG** tự ý sửa code của module khác nếu chưa trao đổi trước với người phụ trách module đó.
-
----
-
-###  4.2. Quy Tắc Đặt Tên Nhánh (Branch Naming)
-Mọi nhánh tính năng phải được tách ra từ nhánh **`develop`** mới nhất:
-- Tính năng Backend: `feat/be-<tên-chức-năng>` (VD: `feat/be-auth-jwt`, `feat/be-trips-crud`)
-- Tính năng Frontend: `feat/fe-<tên-chức-năng>` (VD: `feat/fe-login-page`, `feat/fe-my-trips`)
-- Sửa lỗi: `fix/be-<tên-lỗi>` hoặc `fix/fe-<tên-lỗi>` (VD: `fix/fe-navbar-avatar`)
-- Cấu hình / Tối ưu: `chore/<nội-dung>` hoặc `refactor/<nội-dung>`
-
----
-
-###  4.3. Quy Tắc Viết Commit Message (Conventional Commits)
-Thông điệp commit phải rõ ràng, giải thích mình đã làm gì:
-- `feat(scope): ...` — Thêm tính năng mới (VD: `feat(auth): thêm api đăng nhập bằng jwt`)
-- `fix(scope): ...` — Sửa lỗi (VD: `fix(planner): sửa lỗi kéo thả địa điểm không lưu order`)
-- `style(scope): ...` — Căn chỉnh CSS, giao diện Figma, không đổi logic code
-- `refactor(scope): ...` — Tái cấu trúc code, dọn dẹp logic
-- `docs(scope): ...` — Viết thêm hoặc sửa tài liệu README, swagger
-
----
-
-###  4.4. Quy Trình 6 Bước Làm Việc  (Daily Workflow)
-
-Mỗi khi bắt đầu làm một tính năng mới hoặc bắt đầu một buổi code, hãy thực hiện theo đúng thứ tự:
-
-#### 🔹 Bước 1: Luôn cập nhật `develop` mới nhất về máy
-```bash
-git checkout develop
-git pull origin develop
+```powershell
+$ai = 'http://127.0.0.1:8000'
+Invoke-RestMethod "$ai/api/v2/capabilities"
+$plan = Invoke-RestMethod -Method Post -Uri "$ai/api/v2/plans" -ContentType 'application/json; charset=utf-8' -InFile 'ai-service/examples/v2/plan_request.json'
+$plan | Select-Object status, data_mode, days, budget
 ```
 
-#### 🔹 Bước 2: Tạo nhánh mới từ `develop` sạch
-```bash
-git checkout -b feat/fe-my-trips
+Trong chế độ mẫu, yêu cầu Hà Nội → Ninh Bình trả về `data_mode = fixture`. Trên web, đăng nhập rồi vào **Chuyến đi → Tạo chuyến đi → Trợ lý AI → Xem trước lịch trình**. Biểu mẫu hỗ trợ 1–5 ngày, 1–10 người và tối đa 5 sở thích.
+
+<details>
+<summary><strong>Chạy FastAPI bằng Python thay cho container AI</strong></summary>
+
+Nếu container AI đang chạy, dừng bằng `docker compose --profile ai stop ai-service` để giải phóng cổng 8000. Vẫn giữ PostgreSQL chạy.
+
+```powershell
+Set-Location ai-service
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,preview]"
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-#### 🔹 Bước 3: Code và Commit từng phần nhỏ (Atomic Commits)
-- Không gom toàn bộ việc của cả tuần vào 1 commit lớn.
-- Làm xong một component, một hàm -> Kiểm tra chạy được -> Commit ngay:
-```bash
-git status
-git add src/views/MyTripsView.vue
-git commit -m "feat(trips): hoàn thiện giao diện grid danh sách chuyến đi"
+Đặt các biến `SE214_*` trong `ai-service/.env` theo chế độ muốn chạy. File mẫu mặc định dùng dữ liệu thật. Để thử không cần key, dùng ba dòng cấu hình `fixture` ở bước 1.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --env-file .env --host 127.0.0.1 --port 8000 --reload
 ```
 
-#### 🔹 Bước 4: Đồng bộ `develop` về nhánh trước khi tạo PR (BƯỚC QUAN TRỌNG NHẤT ĐỂ TRÁNH CONFLICT)
-Trước khi đẩy code lên GitHub, hãy kéo những thay đổi mới nhất mà các bạn khác vừa merge vào `develop`:
-```bash
-git checkout develop
-git pull origin develop
-git checkout feat/fe-my-trips
-git merge develop
-```
-- **Nếu không có conflict:** Git sẽ tự merge êm đẹp.
-- **Nếu có conflict:** Xem ngay mục **4.5** bên dưới để xử lý tại máy cá nhân.
+</details>
 
-#### 🔹 Bước 5: Đẩy nhánh lên GitHub và Tạo Pull Request (PR)
-```bash
-git push -u origin feat/fe-my-trips
-```
-1. Truy cập vào GitHub Repository: [phamhuy273/se347-smart-travel-planner](https://github.com/phamhuy273/se347-smart-travel-planner).
-2. Nhấn nút **Compare & pull request**.
-3. **CHÚ Ý:** Chọn `base: develop` ⬅️ `compare: feat/fe-my-trips`.
-4. Điền tiêu đề và nội dung theo form **Pull Request Template** có sẵn (nêu rõ các màn hình đã làm, ảnh chụp demo nếu là FE).
+<a id="live"></a>
+## Bật dữ liệu thật
 
-#### 🔹 Bước 6: Review & Merge
-1. Chờ GitHub Actions CI chạy tự động: Đảm bảo cả Backend và Frontend đều xanh tick (**All checks have passed**).
-2. Báo Tech Lead hoặc bạn phản biện trong cặp review code.
-3. Khi nhận được **Approve**, Tech Lead hoặc tác giả sẽ bấm **Squash and merge** để gộp commit gọn gàng vào `develop`.
-4. Xóa nhánh tính năng cũ trên GitHub và ở máy local để tránh rác nhánh:
-```bash
-git branch -d feat/fe-my-trips
+Thêm hoặc cập nhật các biến trong `.env` ở gốc nếu dùng Docker, hoặc `ai-service/.env` nếu chạy bằng Python.
+
+```dotenv
+SE214_ENV=development
+SE214_DATA_MODE=live
+SE214_ORS_API_KEY=
+SE214_GEMINI_API_KEY=
+SE214_PREFERENCE_INTERPRETER=1
+SE214_SCOOTER_URL=
 ```
 
----
+| Cấu hình | Khi nào cần |
+| --- | --- |
+| `SE214_ORS_API_KEY` | OpenRouteService cung cấp địa danh, điểm tham quan và tuyến đường cho chế độ `live`. |
+| `SE214_GEMINI_API_KEY` | Tùy chọn. Gemini hỗ trợ lập lịch. Khi bật `SE214_PREFERENCE_INTERPRETER=1`, mô hình cũng có thể đọc ghi chú sở thích. Tránh nhập thông tin cá nhân. |
+| `SE214_SCOOTER_URL` | URL máy chủ Valhalla nếu cần định tuyến xe máy. Kiểm tra tính năng khả dụng trong `/api/v2/capabilities`. |
+| `AI_SERVICE_URL` | Đặt trong `backend/.env` nếu FastAPI chạy ở địa chỉ khác `http://127.0.0.1:8000`. |
 
-###  4.5. Hướng Dẫn Xử Lý Khi Gặp Conflict (Xung Đột Code)
+Với Docker, chạy lại `docker compose --profile ai up -d --build ai-service` sau khi sửa cấu hình. Với Python, khởi động lại Uvicorn. Chế độ `production` từ chối dữ liệu `fixture`.
 
-Khi chạy `git merge develop` mà màn hình hiện chữ đỏ `CONFLICT (content): Merge conflict in ...`:
+<details>
+<summary><strong>Bản đồ, ảnh, email và đăng nhập Google</strong></summary>
 
-1. **Đừng hoảng loạn!** Mở VS Code lên, các file bị conflict sẽ có màu cam/đỏ.
-2. Mở file đó ra, VS Code sẽ highlight rõ ràng:
-   - **Current Change (Code nhánh của bạn đang làm)**
-   - **Incoming Change (Code từ develop do bạn khác vừa push lên)**
-3. VS Code cung cấp 4 nút bấm tiện lợi ngay phía trên đoạn code xung đột:
-   - `Accept Current Change`: Giữ code của bạn.
-   - `Accept Incoming Change`: Lấy code mới của bạn khác.
-   - `Accept Both Changes`: Giữ cả hai đoạn code.
-4. **Nguyên tắc vàng:** Nếu xung đột với code người khác, hãy nhắn tin thoại/hỏi trực tiếp người đó để thống nhất chọn đoạn code nào, **tuyệt đối không tự ý xóa code của team**.
-5. Sau khi chỉnh sửa xong nội dung chuẩn:
-   - Chạy thử kiểm tra lại: `npm run build` (hoặc `npm test`) xem còn lỗi cú pháp không.
-   - Lưu file lại, gõ lệnh hoàn tất merge:
-   ```bash
-   git add .
-   git commit -m "merge: giải quyết conflict với nhánh develop"
-   git push origin feat/fe-my-trips
-   ```
+- **Bản đồ** — MapLibre GL hiển thị bản đồ với nền OpenStreetMap. Đặt `VITE_MAPBOX_TOKEN` nếu dùng Mapbox và `VITE_GOONG_API_KEY` để tìm địa điểm qua Goong. Cả hai biến nằm ở gốc, độc lập với ORS của dịch vụ AI.
+- **Ảnh tải lên** — cấu hình `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` cho backend.
+- **Email** — thêm `SMTP_USER`, `SMTP_PASS` và tùy chọn `SMTP_FROM` vào `backend/.env` để gửi thư xác thực và khôi phục mật khẩu.
+- **Google** — dùng cùng OAuth Client ID cho `VITE_GOOGLE_CLIENT_ID` ở gốc và `GOOGLE_CLIENT_ID` ở backend.
 
----
+</details>
 
-###  4.6. Phân Vùng Làm Việc Trong Monorepo
-Dự án dùng cấu trúc Monorepo (Frontend và Backend nằm chung 1 Repository), do đó:
-- Thành viên làm **Backend**: Chỉ thao tác và chỉnh sửa trong thư mục `backend/`.
-- Thành viên làm **Frontend**: Chỉ thao tác và chỉnh sửa trong thư mục `frontend/`.
-- **Package Lock**: Khi cài thêm bất kỳ thư viện NPM nào (`package.json`), cần thông báo lên nhóm chat để các thành viên khác chạy lại `npm install` khi pull code về.
-- Mọi chỉnh sửa ở thư mục gốc (`docker-compose.yml`, `.github/`, root `.env`) phải do **Tech Lead** quyết định.
+<a id="repo"></a>
+## Cấu trúc mã nguồn
+
+```text
+se347-smart-travel-planner/
+├── frontend/
+│   ├── src/
+│   │   ├── assets/ · components/ · layouts/ · views/
+│   │   ├── composables/         # Logic Vue tái sử dụng
+│   │   ├── router/              # Điều hướng
+│   │   ├── services/            # API, ảnh và định tuyến
+│   │   ├── stores/              # Trạng thái Pinia
+│   │   ├── types/
+│   │   └── utils/               # Xuất PDF và tiện ích
+│   └── vite.config.ts
+├── backend/
+│   ├── prisma/                # schema.prisma và migrations
+│   ├── src/
+│   │   ├── common/
+│   │   ├── prisma/
+│   │   ├── modules/           # auth, checklists, collab, explore, notifications,
+│   │   │                      # places, realtime, trips
+│   │   └── main.ts
+│   └── test/
+├── ai-service/
+│   ├── app/
+│   │   ├── adapters/            # Gemini, ORS, Valhalla
+│   │   ├── agents/              # Điều phối và lập lịch
+│   │   ├── api/                 # Các endpoint v2
+│   │   ├── core/                # Chi phí, ràng buộc và dữ liệu
+│   │   ├── data/                # Dữ liệu mẫu
+│   │   ├── eval/                # Đánh giá chất lượng
+│   │   ├── models/              # Hợp đồng Pydantic
+│   │   ├── services/            # Tra cứu tài liệu
+│   │   ├── config.py
+│   │   └── main.py
+│   ├── examples/v2/           # JSON yêu cầu và kết quả mẫu
+│   ├── scripts/
+│   ├── tests/
+│   ├── Dockerfile
+│   └── pyproject.toml
+├── docs/images/               # Sơ đồ PNG và SVG
+├── .github/workflows/ci.yml
+├── .env.example
+├── docker-compose.yml
+└── LICENSE
+```
+
+**Đọc luồng AI trong mã nguồn**
+
+[Form Vue](frontend/src/components/trips/AiPlanner.vue) → [Controller NestJS](backend/src/modules/trips/ai.controller.ts) → [Quản lý bản nháp](backend/src/modules/trips/ai.service.ts) → [FastAPI v2](ai-service/app/api/v2.py) → [LangGraph](ai-service/app/agents/coordinator_v2.py)
+
+<a id="checks"></a>
+## Kiểm thử và đóng góp
+
+Chạy từng lệnh trong thư mục tương ứng. Lệnh pytest cần môi trường Python đã cài nhóm `dev`.
+
+| Thư mục | Lệnh | Mục đích |
+| --- | --- | --- |
+| `frontend/` | `npm run build` | Kiểm tra kiểu TypeScript và đóng gói Vite |
+| `backend/` | `npm test` | Chạy Vitest |
+| `backend/` | `npm run build` | Biên dịch NestJS |
+| `ai-service/` | `.\.venv\Scripts\python.exe -m pytest -q` | Kiểm tra logic lập lịch và API |
+
+[GitHub Actions](.github/workflows/ci.yml) kiểm tra bản dựng frontend và backend khi push hoặc mở pull request vào `main` và `develop`. Chạy kiểm thử AI riêng khi thay đổi thuật toán, dữ liệu hoặc hợp đồng API.
+
+Tạo nhánh tính năng từ `develop`, đặt tên như `feat/SW-123-trip-preview`, dùng commit ngắn theo Conventional Commits và ghi cách kiểm thử trong pull request.
+
+[Giấy phép MIT](LICENSE) · [Cấu hình mẫu](.env.example) · [Cấu hình AI](ai-service/.env.example)
