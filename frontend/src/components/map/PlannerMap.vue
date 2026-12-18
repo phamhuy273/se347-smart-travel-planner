@@ -218,12 +218,17 @@ const reconcileMarkersAndRoutes = (shouldFitBounds = false) => {
         plannerStore.openPlaceDetail(place);
       });
 
-      const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setHTML(`
-        <div style="font-family: sans-serif; padding: 2px;">
-          <h4 style="font-weight: 700; font-size: 12px; margin: 0 0 2px 0; color: #0F172A;">${place.placeName}</h4>
-          <p style="font-size: 10px; color: #64748B; margin: 0;">${place.formattedAddress || ''}</p>
-        </div>
-      `);
+      // Tên và địa chỉ do người dùng nhập: chỉ gán qua textContent, không ghép vào HTML
+      const popupEl = document.createElement('div');
+      popupEl.style.cssText = 'font-family: sans-serif; padding: 2px;';
+      const nameEl = document.createElement('h4');
+      nameEl.style.cssText = 'font-weight: 700; font-size: 12px; margin: 0 0 2px 0; color: #0F172A;';
+      nameEl.textContent = place.placeName;
+      const addressEl = document.createElement('p');
+      addressEl.style.cssText = 'font-size: 10px; color: #64748B; margin: 0;';
+      addressEl.textContent = place.formattedAddress || '';
+      popupEl.append(nameEl, addressEl);
+      const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setDOMContent(popupEl);
 
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat(lngLat)

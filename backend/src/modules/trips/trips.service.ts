@@ -41,15 +41,7 @@ export class TripsService {
     const startDate = this.parseDate(dto.start_date, 'Ngày bắt đầu');
     const endDate = this.parseDate(dto.end_date, 'Ngày kết thúc');
 
-    if (endDate < startDate) {
-      throw new BadRequestException('Ngày kết thúc phải bằng hoặc sau ngày bắt đầu');
-    }
-
-    const totalDays = Math.floor((endDate.getTime() - startDate.getTime()) / MS_PER_DAY) + 1;
-
-    if (totalDays > MAX_TRIP_DAYS) {
-      throw new BadRequestException(`Chuyến đi không được dài quá ${MAX_TRIP_DAYS} ngày`);
-    }
+    const totalDays = this.countTripDays(startDate, endDate);
 
     const trimmedCover = dto.cover_image_url?.trim();
     let coverImageUrl: string | null = trimmedCover ? trimmedCover : null;
@@ -137,11 +129,19 @@ export class TripsService {
         };
     }
 
-    return this.prisma.trip.findMany({
+    const trips = await this.prisma.trip.findMany({
       where,
-      include: tripListInclude,
+      include: {
+        ...tripListInclude,
+        members: { where: { user_id: userId }, select: { role: true } },
+      },
       orderBy: { created_at: 'desc' },
     });
+
+    return trips.map(({ members, ...trip }) => ({
+      ...trip,
+      my_role: resolveTripRole(trip.owner_id, userId, members[0]?.role),
+    }));
   }
 
   async findOne(userId: string, tripId: string) {
@@ -167,7 +167,7 @@ export class TripsService {
       throw new ForbiddenException('Bạn không có quyền xem chuyến đi này');
     }
 
-    const { members, ...result } = trip;
+    const { members: _members, ...result } = trip;
 
     return {
       ...result,
@@ -332,12 +332,77 @@ export class TripsService {
     if (dto.description !== undefined) data.description = dto.description;
     if (dto.cover_image_url !== undefined) data.cover_image_url = dto.cover_image_url;
     if (dto.visibility !== undefined) data.visibility = dto.visibility;
-    if (dto.start_date !== undefined) data.start_date = this.parseDate(dto.start_date, 'Ngày bắt đầu');
-    if (dto.end_date !== undefined) data.end_date = this.parseDate(dto.end_date, 'Ngày kết thúc');
 
-    return this.prisma.trip.update({
-      where: { id: tripId },
-      data,
+    const newStart = dto.start_date !== undefined ? this.parseDate(dto.start_date, 'Ngày bắt đầu') : undefined;
+    const newEnd = dto.end_date !== undefined ? this.parseDate(dto.end_date, 'Ngày kết thúc') : undefined;
+
+    if (!newStart && !newEnd) {
+      return this.prisma.trip.update({ where: { id: tripId }, data, include: tripListInclude });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // Khóa chuyến đi để không chạy chen với addDay
+      await tx.$queryRaw`SELECT id FROM trips WHERE id = ${tripId}::uuid FOR UPDATE`;
+      const current = await tx.trip.findUniqueOrThrow({
+        where: { id: tripId },
+        select: { start_date: true, end_date: true },
+      });
+      const startDate = newStart ?? current.start_date;
+      const endDate = newEnd ?? current.end_date;
+      const totalDays = this.countTripDays(startDate, endDate);
+
+      if (
+        startDate.getTime() !== current.start_date.getTime() ||
+        endDate.getTime() !== current.end_date.getTime()
+      ) {
+        await this.syncTripDays(tx, tripId, startDate, totalDays);
+      }
+
+      return tx.trip.update({
+        where: { id: tripId },
+        data: { ...data, start_date: startDate, end_date: endDate },
+        include: tripListInclude,
+      });
+    });
+  }
+
+  /** Giữ nguyên số thứ tự ngày, dời date theo ngày đi mới; địa điểm của ngày bị cắt về kho lưu tạm. */
+  private async syncTripDays(
+    tx: Prisma.TransactionClient,
+    tripId: string,
+    startDate: Date,
+    totalDays: number,
+  ) {
+    const orphaned = await tx.placeItem.findMany({
+      where: { trip_id: tripId, trip_day: { day_number: { gt: totalDays } } },
+      orderBy: [{ trip_day: { day_number: 'asc' } }, { order_index: 'asc' }],
+      select: { id: true },
+    });
+    if (orphaned.length) {
+      const { _max } = await tx.placeItem.aggregate({
+        where: { trip_id: tripId, trip_day_id: null },
+        _max: { order_index: true },
+      });
+      const lastIndex = _max.order_index ?? 0;
+      for (const [index, { id }] of orphaned.entries()) {
+        await tx.placeItem.update({
+          where: { id },
+          data: { trip_day_id: null, order_index: lastIndex + (index + 1) * 1000 },
+        });
+      }
+    }
+
+    await tx.tripDay.deleteMany({ where: { trip_id: tripId, day_number: { gt: totalDays } } });
+    await tx.$executeRaw`
+      UPDATE trip_days SET date = CAST(${startDate.toISOString().slice(0, 10)}::text AS date) + (day_number - 1)
+      WHERE trip_id = ${tripId}::uuid`;
+    await tx.tripDay.createMany({
+      data: Array.from({ length: totalDays }, (_, index) => ({
+        trip_id: tripId,
+        day_number: index + 1,
+        date: new Date(startDate.getTime() + index * MS_PER_DAY),
+      })),
+      skipDuplicates: true,
     });
   }
 
@@ -364,6 +429,17 @@ export class TripsService {
       deleted: true,
       message: 'Xóa chuyến đi thành công',
     };
+  }
+
+  private countTripDays(startDate: Date, endDate: Date): number {
+    if (endDate < startDate) {
+      throw new BadRequestException('Ngày kết thúc phải bằng hoặc sau ngày bắt đầu');
+    }
+    const totalDays = Math.floor((endDate.getTime() - startDate.getTime()) / MS_PER_DAY) + 1;
+    if (totalDays > MAX_TRIP_DAYS) {
+      throw new BadRequestException(`Chuyến đi không được dài quá ${MAX_TRIP_DAYS} ngày`);
+    }
+    return totalDays;
   }
 
   private parseDate(value: string, label: string): Date {

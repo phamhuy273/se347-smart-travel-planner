@@ -270,12 +270,7 @@ export class MailService {
     `;
 
     try {
-      this.logger.log(`
-======================================================================
-[EMAIL KÍCH HOẠT TÀI KHOẢN]
-Gửi tới: ${toEmail}
-Link xác nhận: ${verifyUrl}
-======================================================================`);
+      if (process.env.NODE_ENV === 'development') this.logger.log(`Link xác nhận cho ${toEmail}: ${verifyUrl}`);
 
       const text = `Xin chào ${recipientName},\n\nCảm ơn bạn đã đăng ký tài khoản tại TripPlanner (WanderFlow).\nVui lòng mở liên kết sau để kích hoạt tài khoản của bạn:\n${verifyUrl}\n\nLiên kết này có hiệu lực trong 24 giờ.\n\nTrân trọng,\nĐội ngũ TripPlanner (WanderFlow)`;
 

@@ -144,6 +144,7 @@ describe('AuthService', () => {
         findFirst: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       refreshToken: {
         create: vi.fn().mockResolvedValue({ id: 'rt-1' }),
@@ -284,6 +285,19 @@ describe('AuthService', () => {
       expect(result.accessToken).toBe('mock-token');
       expect(result.user.email).toBe(claims.email);
       expectSafePublicUser(result.user);
+    });
+
+    it.each([true, false])('links an existing account (verified=%s), keeping only a verified password', async (verified) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => claims }));
+      const existing = createFullDbUser({ email: claims.email, google_id: null, is_verified: verified });
+      mockPrisma.user.findFirst.mockResolvedValueOnce(existing);
+      mockPrisma.user.update.mockResolvedValueOnce(existing);
+
+      await service.googleLogin({ credential });
+
+      const { data } = mockPrisma.user.update.mock.calls[0][0];
+      if (verified) expect(data).not.toHaveProperty('password_hash');
+      else expect(data).toMatchObject({ password_hash: null, verify_token: null });
     });
 
     it('rejects demo credentials without looking up an account', async () => {
@@ -741,6 +755,37 @@ describe('AuthService', () => {
     const result = await service.forgotPassword({ email: 'forgot@test.com' });
     expect(result.message).toContain('Mã xác thực OTP');
     expect(result.isEmailSent).toBeDefined();
+  });
+
+  it('blocks a correct OTP once the attempt limit is used up', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(
+      createFullDbUser({
+        verify_token: await bcrypt.hash('123456', 4),
+        verify_token_expires_at: new Date(Date.now() + 60_000),
+      }),
+    );
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.verifyOtp({ email: 'user@test.com', otp: '123456' })).rejects.toMatchObject({ status: 429 });
+    await expect(
+      service.resetPassword({ email: 'user@test.com', otp: '123456', new_password: 'NewPassword@123' }),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('only issues a new OTP after the resend cooldown', async () => {
+    const userWithOtp = (ageMs: number) =>
+      createFullDbUser({
+        verify_token: '$2b$10$existing',
+        verify_token_expires_at: new Date(Date.now() + 15 * 60_000 - ageMs),
+      });
+    mockPrisma.user.findUnique.mockResolvedValueOnce(userWithOtp(30_000));
+    await expect(service.forgotPassword({ email: 'user@test.com' })).rejects.toMatchObject({ status: 429 });
+    expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
+
+    mockPrisma.user.findUnique.mockResolvedValueOnce(userWithOtp(61_000));
+    await service.forgotPassword({ email: 'user@test.com' });
+    expect(mockPrisma.user.updateMany.mock.calls[0][0].data.verify_attempts).toBe(0);
   });
 
   it('should throw NotFoundException on forgotPassword if email does not exist', async () => {

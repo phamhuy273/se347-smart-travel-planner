@@ -9,6 +9,8 @@ import { usePublicTrips } from '@/composables/usePublicTrips';
 import { getTripDayCount } from '@/utils/trip-date';
 import { useActivityStore } from '@/stores/activity.store';
 import { getUpcomingTrip, getTripStatistics, uploadImage, updateTrip } from '@/services/trip.service';
+import { imageInputTypes, isSupportedImage } from '@/utils/image-input';
+import { apiErrorMessage } from '@/services/api-error';
 import {
   Compass,
   Clock,
@@ -58,6 +60,10 @@ const triggerBannerInput = (e?: Event) => {
 const onBannerFileSelected = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
+  if (!isSupportedImage(file)) {
+    window.alert('Vui lòng chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.');
+    return;
+  }
 
   try {
     isUploadingBanner.value = true;
@@ -73,7 +79,7 @@ const onBannerFileSelected = async (e: Event) => {
       });
     }
   } catch (err) {
-    console.error('Lỗi tải ảnh bìa:', err);
+    window.alert(apiErrorMessage(err, 'Không thể cập nhật ảnh bìa.'));
   } finally {
     isUploadingBanner.value = false;
     if (bannerFileInput.value) bannerFileInput.value.value = '';
@@ -753,7 +759,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
   <input
     ref="bannerFileInput"
     type="file"
-    accept="image/*"
+    :accept="imageInputTypes"
     class="hidden"
     @click.stop
     @change="onBannerFileSelected"

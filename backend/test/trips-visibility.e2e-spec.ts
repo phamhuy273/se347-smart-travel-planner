@@ -255,10 +255,16 @@ describe('Trips visibility and filters (HTTP)', () => {
   });
 
   it('filters shared trips by active membership, exclusion of owned/deleted trips and search', async () => {
+    prisma.trip.findMany.mockResolvedValueOnce([
+      { id: tripId, owner_id: 'owner', members: [{ role: UserRole.EDITOR }] },
+    ] as never);
     await request(app.getHttpServer())
       .get('/api/v1/trips?tab=shared&search=Beach')
       .set('Authorization', bearer('editor'))
-      .expect(200);
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body.data).toEqual([{ id: tripId, owner_id: 'owner', my_role: UserRole.EDITOR }]),
+      );
     expect(prisma.trip.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {

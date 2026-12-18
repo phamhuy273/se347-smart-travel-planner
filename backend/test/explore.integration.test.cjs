@@ -207,7 +207,8 @@ describe(
         detail.body.days[1].place_items.map((place) => place.place_name),
         ['Lunch', 'Museum'],
       );
-      assert.equal(detail.body.place_items[0].place_name, 'Pool');
+      assert.equal(detail.body.place_items, undefined);
+      assert.doesNotMatch(detail.text, /Bring tickets|Pool/);
       await request(http)
         .get(`/api/v1/trips/${unlistedTrip.id}/public`)
         .expect(200);
@@ -368,7 +369,7 @@ describe(
       );
     });
 
-    it('deep copies into independent IDs, copies the pool and atomically counts concurrent clones', async () => {
+    it('deep copies into independent IDs, leaves private notes and the pool out and atomically counts concurrent clones', async () => {
       const original = await prisma.trip.findUnique({
         where: { id: publicTrip.id },
         include: { days: true, place_items: true },
@@ -386,7 +387,7 @@ describe(
         assert.equal(copy.source_trip_id, publicTrip.id);
         assert.notEqual(copy.id, publicTrip.id);
         assert.equal(copy.days.length, original.days.length);
-        assert.equal(copy.place_items.length, 1);
+        assert.equal(copy.place_items.length, 0);
         for (const place of [
           ...copy.days.flatMap((day) => day.place_items),
           ...copy.place_items,
@@ -405,11 +406,11 @@ describe(
             'category',
             'start_time',
             'duration_minutes',
-            'notes',
             'order_index',
           ]) {
             assert.equal(place[field], source[field]);
           }
+          assert.equal(place.notes, null);
           if (source.trip_day_id === null)
             assert.equal(place.trip_day_id, null);
           else {
@@ -465,6 +466,74 @@ describe(
         .post(`/api/v1/trips/${unlistedTrip.id}/clone`)
         .set(auth())
         .expect(201);
+    });
+
+    it('resizes trip days with the date range and keeps places of removed days in the pool', async () => {
+      const trip = await prisma.trip.create({
+        data: {
+          ...tripData('Resize', 'PRIVATE'),
+          days: {
+            create: [1, 2, 3].map((day) => ({
+              day_number: day,
+              date: new Date(Date.UTC(2026, 0, day)),
+            })),
+          },
+        },
+        include: { days: { orderBy: { day_number: 'asc' } } },
+      });
+      const place = (name, dayIndex, order_index) =>
+        prisma.placeItem.create({
+          data: {
+            trip_id: trip.id,
+            trip_day_id: dayIndex === null ? null : trip.days[dayIndex].id,
+            place_name: name,
+            latitude: 1,
+            longitude: 2,
+            order_index,
+          },
+        });
+      await place('Pool first', null, 1000);
+      await place('Day 1', 0, 1000);
+      await place('Day 3', 2, 1000);
+      await place('Day 2', 1, 5000);
+      const patch = (body, status = 200) =>
+        request(http)
+          .patch(`/api/v1/trips/${trip.id}`)
+          .set(auth(ownerToken))
+          .send(body)
+          .expect(status);
+      const days = async () =>
+        (
+          await prisma.tripDay.findMany({
+            where: { trip_id: trip.id },
+            orderBy: { day_number: 'asc' },
+          })
+        ).map((day) => day.date.toISOString().slice(0, 10));
+
+      await patch({ end_date: '2025-12-31' }, 400);
+      await patch({ title: null }, 400);
+      await patch({ title: '  ' }, 400);
+      await patch({ start_date: null }, 400);
+      assert.equal((await days()).length, 3);
+
+      const shrunk = await patch({ start_date: '2026-02-28', end_date: '2026-02-28' });
+      assert.equal(shrunk.body._count.days, 1);
+      assert.deepEqual(await days(), ['2026-02-28']);
+      const pool = await prisma.placeItem.findMany({
+        where: { trip_id: trip.id, trip_day_id: null },
+        orderBy: { order_index: 'asc' },
+      });
+      assert.deepEqual(
+        pool.map((item) => item.place_name),
+        ['Pool first', 'Day 2', 'Day 3'],
+      );
+
+      await patch({ end_date: '2026-03-02' });
+      assert.deepEqual(await days(), ['2026-02-28', '2026-03-01', '2026-03-02']);
+      assert.equal(
+        (await prisma.placeItem.findFirst({ where: { trip_id: trip.id, place_name: 'Day 1' } })).trip_day_id,
+        trip.days[0].id,
+      );
     });
 
     it('rolls back Trip, TripDay, PlaceItem and clone_count if the final source update fails', async () => {

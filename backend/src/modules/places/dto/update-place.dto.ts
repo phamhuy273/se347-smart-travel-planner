@@ -8,4 +8,6 @@ import { CreatePlaceDto } from './create-place.dto';
  */
 export class UpdatePlaceDto extends PartialType(
   OmitType(CreatePlaceDto, ['trip_day_id'] as const),
+  // Cột bắt buộc không được nhận null
+  { skipNullProperties: false },
 ) {}

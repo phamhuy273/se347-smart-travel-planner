@@ -35,6 +35,19 @@ const listInclude = {
     },
   },
 } satisfies Prisma.TripInclude;
+// Ghi chú và kho lưu tạm chỉ dành cho thành viên chuyến đi.
+const publicInclude = {
+  ...listInclude,
+  days: {
+    orderBy: { day_number: 'asc' },
+    include: {
+      place_items: {
+        orderBy: [{ order_index: 'asc' }, { id: 'asc' }],
+        omit: { notes: true },
+      },
+    },
+  },
+} satisfies Prisma.TripInclude;
 const itineraryInclude = {
   ...listInclude,
   days: {
@@ -110,7 +123,7 @@ export class ExploreService {
   async findPublic(tripId: string, userId?: string) {
     const trip = await this.prisma.trip.findFirst({
       where: { id: tripId, ...sharedWhere },
-      include: itineraryInclude,
+      include: publicInclude,
     });
     if (!trip) throw new NotFoundException('Không tìm thấy chuyến đi');
     if (!userId) {
@@ -222,6 +235,10 @@ export class ExploreService {
         },
       });
       if (!source) throw new NotFoundException('Không tìm thấy chuyến đi');
+      const isOwner = source.owner_id === userId;
+      const places = isOwner
+        ? source.place_items
+        : source.place_items.filter((place) => place.trip_day_id !== null);
       const cloned = await tx.trip.create({
         data: {
           owner_id: userId,
@@ -246,9 +263,9 @@ export class ExploreService {
         });
         dayIds.set(day.id, copy.id);
       }
-      if (source.place_items.length) {
+      if (places.length) {
         await tx.placeItem.createMany({
-          data: source.place_items.map((place) => {
+          data: places.map((place) => {
             const dayId =
               place.trip_day_id === null ? null : dayIds.get(place.trip_day_id);
             if (dayId === undefined) {
@@ -267,7 +284,7 @@ export class ExploreService {
               category: place.category,
               start_time: place.start_time,
               duration_minutes: place.duration_minutes,
-              notes: place.notes,
+              notes: isOwner ? place.notes : null,
               order_index: place.order_index,
             };
           }),

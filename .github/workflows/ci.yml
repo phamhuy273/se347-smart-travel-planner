@@ -14,6 +14,19 @@ jobs:
   backend-ci:
     name: Backend CI (NestJS + Prisma)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: explore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -d explore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: ./backend
@@ -34,8 +47,22 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Lint
+        run: npm run lint
+
       - name: Typecheck & Build Backend
         run: npm run build
+
+      - name: Unit Tests
+        run: npm test
+
+      - name: E2E Tests
+        run: npm run test:e2e
+
+      - name: PostgreSQL Integration Tests
+        run: node --test test/explore.integration.test.cjs
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/explore_test
 
   frontend-ci:
     name: Frontend CI (Vue 3 + Vite)

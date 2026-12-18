@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth.store';
 import { useActivityStore } from '@/stores/activity.store';
 import { createTrip, uploadImage } from '@/services/trip.service';
+import { imageInputHint, imageInputTypes, isSupportedImage } from '@/utils/image-input';
 import { goongService } from '@/services/goong.service';
 import { useDebounce } from '@/composables/useDebounce';
 import { formatTripDate, getTripDays } from '@/utils/trip-date';
@@ -100,8 +101,8 @@ onBeforeUnmount(() => {
 const onFileChange = async (event: Event) => {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    formError.value = 'Ảnh phải nhỏ hơn 10MB.';
+  if (!isSupportedImage(file)) {
+    formError.value = 'Vui lòng chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.';
     return;
   }
   revokePreview();
@@ -284,9 +285,9 @@ const submitTrip = async () => {
               <div v-else>
                 <span class="upload-symbol" aria-hidden="true">{{ isUploadingCover ? '⏳' : '↑' }}</span>
                 <strong>{{ isUploadingCover ? 'Đang tải ảnh lên Cloudinary...' : 'Kéo thả hoặc chọn ảnh từ thiết bị' }}</strong>
-                <small>JPG, PNG hoặc WEBP · Tối đa 10MB</small>
+                <small>{{ imageInputHint }}</small>
               </div>
-              <input type="file" accept="image/jpeg,image/png,image/webp" :disabled="isUploadingCover" @change="onFileChange" />
+              <input type="file" :accept="imageInputTypes" :disabled="isUploadingCover" @change="onFileChange" />
             </label>
           </fieldset>
 
