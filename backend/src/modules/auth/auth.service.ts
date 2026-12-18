@@ -4,6 +4,8 @@ import {
   UnauthorizedException,
   NotFoundException,
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -36,6 +38,10 @@ const USER_PUBLIC_SELECT = {
 
 // Ân hạn 10 giây khi xoay refresh token để F5 liên tiếp trước lúc trình duyệt nhận Set-Cookie mới không bị 401
 const REFRESH_GRACE_MS = 10_000;
+
+const OTP_LIFETIME_MS = 15 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
 
 @Injectable()
 export class AuthService {
@@ -332,6 +338,10 @@ export class AuthService {
           google_id: user.google_id || googleId,
           avatar_url: user.avatar_url || avatarUrl,
           is_verified: true,
+          // Mật khẩu đặt trước khi xác thực email có thể là của người khác đăng ký hộ
+          ...(user.is_verified
+            ? {}
+            : { password_hash: null, verify_token: null, verify_token_expires_at: null }),
         },
       });
     } else {
@@ -453,21 +463,33 @@ export class AuthService {
       throw new NotFoundException('Email này chưa được đăng ký tài khoản trong hệ thống. Vui lòng kiểm tra lại!');
     }
 
-    // Sinh mã OTP 6 số ngẫu nhiên
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpHash = await bcrypt.hash(otp, 10);
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
+    // verify_token cũng chứa token kích hoạt (hex), chỉ hash bcrypt "$2" mới là OTP
+    const otpSentAt = user.verify_token?.startsWith('$2') && user.verify_token_expires_at
+      ? user.verify_token_expires_at.getTime() - OTP_LIFETIME_MS
+      : 0;
+    if (Date.now() - otpSentAt < OTP_RESEND_COOLDOWN_MS) {
+      throw this.tooManyRequests('Vui lòng chờ 1 phút trước khi yêu cầu mã OTP mới.');
+    }
 
-    await this.prisma.user.update({
-      where: { id: user.id },
+    // Sinh mã OTP 6 số ngẫu nhiên
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = await bcrypt.hash(otp, 10);
+
+    // So khớp token vừa đọc để các yêu cầu song song không cùng vượt qua thời gian chờ
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: user.id, verify_token: user.verify_token ?? null },
       data: {
         verify_token: otpHash,
-        verify_token_expires_at: expiresAt,
+        verify_token_expires_at: new Date(Date.now() + OTP_LIFETIME_MS),
+        verify_attempts: 0,
       },
     });
+    if (count !== 1) {
+      throw this.tooManyRequests('Vui lòng chờ 1 phút trước khi yêu cầu mã OTP mới.');
+    }
 
     // In OTP ra console dev để test nhanh
-    this.logger.log(`\n========================================\n[DEV OTP QUÊN MẬT KHẨU] Email: ${email} | MÃ OTP: [ ${otp} ] (Hạn 15 phút)\n========================================\n`);
+    if (process.env.NODE_ENV === 'development') this.logger.log(`\n========================================\n[DEV OTP QUÊN MẬT KHẨU] Email: ${email} | MÃ OTP: [ ${otp} ] (Hạn 15 phút)\n========================================\n`);
 
     // Gửi email thật nếu MailService có cấu hình SMTP
     let isEmailSent = false;
@@ -483,24 +505,54 @@ export class AuthService {
     };
   }
 
-  async verifyOtp(dto: VerifyOtpDto) {
-    const email = dto.email.toLowerCase().trim();
+  private tooManyRequests(message: string) {
+    return new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+
+  private async requireValidOtp(rawEmail: string, otp: string, invalidMessage: string) {
     const user = await this.prisma.user.findUnique({
-      where: { email },
+      where: { email: rawEmail.toLowerCase().trim() },
     });
 
     if (!user || !user.verify_token || !user.verify_token_expires_at) {
-      throw new BadRequestException('Yêu cầu xác thực OTP không hợp lệ hoặc đã hết hạn.');
+      throw new BadRequestException(invalidMessage);
     }
 
     if (new Date() > user.verify_token_expires_at) {
       throw new BadRequestException('Mã OTP đã hết hạn. Vui lòng yêu cầu gửi lại mã mới.');
     }
 
-    const isOtpValid = await bcrypt.compare(dto.otp.trim(), user.verify_token);
-    if (!isOtpValid) {
+    // Trừ lượt trước khi so khớp để các yêu cầu song song không vượt giới hạn
+    const { count } = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        verify_token: user.verify_token,
+        verify_attempts: { lt: MAX_OTP_ATTEMPTS },
+      },
+      data: { verify_attempts: { increment: 1 } },
+    });
+    if (count !== 1) {
+      throw this.tooManyRequests('Bạn đã nhập sai mã OTP quá nhiều lần. Vui lòng yêu cầu gửi lại mã mới.');
+    }
+
+    if (!(await bcrypt.compare(otp.trim(), user.verify_token))) {
       throw new BadRequestException('Mã OTP không chính xác. Vui lòng kiểm tra lại.');
     }
+
+    return user;
+  }
+
+  async verifyOtp(dto: VerifyOtpDto) {
+    const user = await this.requireValidOtp(
+      dto.email,
+      dto.otp,
+      'Yêu cầu xác thực OTP không hợp lệ hoặc đã hết hạn.',
+    );
+    // Nhập đúng thì trả lại lượt cho bước đặt mật khẩu
+    await this.prisma.user.updateMany({
+      where: { id: user.id, verify_token: user.verify_token },
+      data: { verify_attempts: 0 },
+    });
 
     return {
       message: 'Xác thực mã OTP thành công!',
@@ -509,23 +561,11 @@ export class AuthService {
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    const email = dto.email.toLowerCase().trim();
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user || !user.verify_token || !user.verify_token_expires_at) {
-      throw new BadRequestException('Yêu cầu đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
-    }
-
-    if (new Date() > user.verify_token_expires_at) {
-      throw new BadRequestException('Mã OTP đã hết hạn. Vui lòng yêu cầu gửi lại mã mới.');
-    }
-
-    const isOtpValid = await bcrypt.compare(dto.otp.trim(), user.verify_token);
-    if (!isOtpValid) {
-      throw new BadRequestException('Mã OTP không chính xác. Vui lòng kiểm tra lại.');
-    }
+    const user = await this.requireValidOtp(
+      dto.email,
+      dto.otp,
+      'Yêu cầu đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
+    );
 
     // Hash mật khẩu mới
     const password_hash = await bcrypt.hash(dto.new_password, 10);

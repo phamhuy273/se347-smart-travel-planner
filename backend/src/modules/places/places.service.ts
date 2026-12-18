@@ -380,6 +380,8 @@ export class PlacesService {
             data: { order_index: (i + 1) * 1000.0 },
           });
         }
+        // Trả order_index sau tái cân bằng để client biết thứ tự cả ngày đã đổi
+        return tx.placeItem.findUniqueOrThrow({ where: { id } });
       }
 
       return updatedPlace;
