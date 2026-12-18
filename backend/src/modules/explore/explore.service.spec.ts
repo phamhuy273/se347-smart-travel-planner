@@ -221,19 +221,22 @@ describe('ExploreService', () => {
     };
   }
 
-  it('deep copies day IDs, all place details and the unassigned pool inside one transaction', async () => {
+  it.each([
+    ['owner', true],
+    ['visitor', false],
+  ])('deep copies day IDs and place details for %s (private data: %s)', async (userId, isOwner) => {
     const { service, tx, prisma } = context;
     const source = sourceTrip();
     tx.trip.findFirst.mockResolvedValue(source);
     tx.trip.create.mockResolvedValue({ id: 'clone' });
     tx.tripDay.create.mockResolvedValue({ id: 'new-day' });
     tx.trip.findUnique.mockResolvedValue({ id: 'clone', days: [] });
-    expect(await service.clone('source', 'visitor')).toMatchObject({
+    expect(await service.clone('source', userId)).toMatchObject({
       id: 'clone',
     });
     expect(prisma.$transaction).toHaveBeenCalledOnce();
     expect(tx.trip.create.mock.calls[0][0].data).toEqual({
-      owner_id: 'visitor',
+      owner_id: userId,
       title: source.title,
       description: source.description,
       destination: source.destination,
@@ -244,10 +247,12 @@ describe('ExploreService', () => {
       source_trip_id: 'source',
     });
     const { id: _id, trip_id: _tripId, ...details } = source.place_items[0];
-    expect(tx.placeItem.createMany.mock.calls[0][0].data).toEqual([
-      { ...details, trip_id: 'clone', trip_day_id: 'new-day' },
-      { ...details, trip_id: 'clone', trip_day_id: null, order_index: 9 },
-    ]);
+    const dayCopy = { ...details, trip_id: 'clone', trip_day_id: 'new-day' };
+    expect(tx.placeItem.createMany.mock.calls[0][0].data).toEqual(
+      isOwner
+        ? [dayCopy, { ...dayCopy, trip_day_id: null, order_index: 9 }]
+        : [{ ...dayCopy, notes: null }],
+    );
     expect(tx.trip.update).toHaveBeenCalledWith({
       where: { id: 'source' },
       data: { clone_count: { increment: 1 } },

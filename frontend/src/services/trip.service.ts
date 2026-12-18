@@ -41,6 +41,9 @@ export const getTripById = (id: string, options?: PublicTripReadOptions) =>
 
 export const updateTrip = (id: string, data: Partial<CreateTripPayload>) => apiClient.patch<unknown, { data: Trip }>(`/trips/${id}`, data);
 
+export const addTripDay = async (id: string) =>
+  (await apiClient.post<unknown, { data: { id: string; day_number: number; date: string } }>(`/trips/${id}/days`)).data;
+
 export const deleteTrip = (id: string) => apiClient.delete(`/trips/${id}`);
 
 export const getUpcomingTrip = () => apiClient.get('/trips/upcoming');

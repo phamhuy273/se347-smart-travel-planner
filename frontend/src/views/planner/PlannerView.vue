@@ -95,16 +95,18 @@ const toggleMapPanel = () => {
   isMapPanelOpen.value = !isMapPanelOpen.value;
 };
 
-const handleAddDay = () => {
-  const nextDayNum = plannerStore.days.length + 1;
-  const newDayId = `day-${nextDayNum}-${Date.now()}`;
-  plannerStore.days.push({
-    id: newDayId,
-    tripId: plannerStore.tripId,
-    dayNumber: nextDayNum,
-    date: new Date().toISOString().slice(0, 10),
-    places: [],
-  });
+const isAddingDay = ref(false);
+const handleAddDay = async () => {
+  if (isAddingDay.value) return;
+  isAddingDay.value = true;
+  try {
+    const day = await plannerStore.addDay();
+    if (day && plannerStore.tripId !== 'demo-trip-1') {
+      tripDateRange.value = `${tripDateRange.value.split(' - ')[0]} - ${formatDate(day.date)}`;
+    }
+  } finally {
+    isAddingDay.value = false;
+  }
 };
 
 const handleDeleteTrip = async () => {
@@ -261,13 +263,23 @@ const stopDragRight = () => {
         </button>
 
         <button
-          class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-blue hover:bg-blue-600 text-white font-bold text-xs shadow-sm transition"
+          class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-blue hover:bg-blue-600 text-white font-bold text-xs shadow-sm transition disabled:opacity-60"
+          :disabled="isAddingDay"
           @click="handleAddDay"
         >
           <Plus class="w-3.5 h-3.5" />
           <span>Thêm Ngày</span>
         </button>
       </div>
+    </div>
+
+    <div
+      v-if="plannerStore.saveError"
+      role="alert"
+      class="flex items-center justify-between gap-3 px-5 py-2 bg-rose-50 border-b border-rose-200 text-rose-700 text-xs font-semibold flex-shrink-0"
+    >
+      <span>{{ plannerStore.saveError }}</span>
+      <button type="button" class="underline" @click="plannerStore.saveError = ''">Đóng</button>
     </div>
 
     <!-- Main Workspace Layout -->

@@ -20,6 +20,7 @@ describe('PlacesService - Unit Tests', () => {
       placeItem: {
         findFirst: vi.fn(),
         findUnique: vi.fn(),
+        findUniqueOrThrow: vi.fn(),
         findMany: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
@@ -129,6 +130,16 @@ describe('PlacesService - Unit Tests', () => {
         select: { id: true },
       });
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('returns the rebalanced order_index, not the one from before rebalancing', async () => {
+      prismaMock.placeItem.findUnique.mockResolvedValue({ id: 'p', trip_id: 't', trip_day_id: 'd' });
+      prismaMock.placeItem.findMany.mockResolvedValue([{ id: 'a' }, { id: 'p' }]);
+      prismaMock.placeItem.findUniqueOrThrow.mockResolvedValue({ id: 'p', order_index: 2000 });
+
+      await expect(
+        service.reorderPlace('p', { prev_order_index: 1, next_order_index: 1.000001 }),
+      ).resolves.toMatchObject({ order_index: 2000 });
     });
 
     it('propagates a database read failure instead of returning sample data', async () => {
