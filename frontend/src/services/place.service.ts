@@ -1,6 +1,5 @@
 import apiClient, { type PublicTripReadOptions } from './api.client';
-import axios from 'axios';
-import type { PlaceItem, SearchPlaceResult, ReorderPlacePayload } from '@/types/planner.type';
+import type { PlaceItem, ReorderPlacePayload } from '@/types/planner.type';
 
 interface ItineraryPlace extends Partial<PlaceItem> {
   id: string;
@@ -33,24 +32,7 @@ export const placeService = {
     return response && typeof response === 'object' && 'data' in response ? response.data : response;
   },
 
-  // 2. Search places via Mapbox / Backend with AbortSignal support
-  async searchPlaces(query: string, signal?: AbortSignal): Promise<SearchPlaceResult[]> {
-    if (!query.trim()) return [];
-    try {
-      const response: any = await apiClient.get('/places/search', {
-        params: { q: query },
-        signal,
-      });
-      return response?.data || response;
-    } catch (err: any) {
-      if (axios.isCancel(err) || err.name === 'CanceledError' || err.name === 'AbortError') {
-        throw err;
-      }
-      return [];
-    }
-  },
-
-  // 3. Add place to trip day or unassigned pool
+  // 2. Add place to trip day or unassigned pool
   async addPlace(tripId: string, placeData: Partial<PlaceItem>): Promise<PlaceItem> {
     const payload = {
       trip_day_id: placeData.tripDayId || null,
@@ -68,7 +50,7 @@ export const placeService = {
     return response?.data || response;
   },
 
-  // 4. Update Place Details
+  // 3. Update Place Details
   async updatePlace(placeId: string, updates: Partial<PlaceItem>): Promise<PlaceItem> {
     const payload: Record<string, any> = {};
     if (updates.startTime !== undefined) payload.start_time = updates.startTime;
@@ -80,13 +62,13 @@ export const placeService = {
     return response?.data || response;
   },
 
-  // 5. Reorder place (PATCH Fractional Indexing O(1))
+  // 4. Reorder place (PATCH Fractional Indexing O(1))
   async reorderPlace(placeId: string, payload: ReorderPlacePayload): Promise<any> {
     const response: any = await apiClient.patch(`/places/${placeId}/reorder`, payload);
     return response?.data || response;
   },
 
-  // 6. Delete place
+  // 5. Delete place
   async deletePlace(placeId: string): Promise<void> {
     await apiClient.delete(`/places/${placeId}`);
   },

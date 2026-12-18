@@ -86,13 +86,3 @@ export interface SharedTripDay {
   date: string;
   places: SharedTripPlace[];
 }
-
-export interface UnsplashPhoto {
-  id: string;
-  alt: string;
-  author: string;
-  authorUrl: string;
-  downloadLocation: string;
-  regular: string;
-  thumb: string;
-}

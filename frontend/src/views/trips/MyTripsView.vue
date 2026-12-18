@@ -6,7 +6,7 @@ import TripCard from '@/components/trips/TripCard.vue';
 import CreateTripModal from '@/components/trips/CreateTripModal.vue';
 import EditTripModal from '@/components/trips/EditTripModal.vue';
 import type { Trip } from '@/types/trip';
-import { getTrips, getTripById, deleteTrip } from '@/services/trip.service';
+import { getTrips, deleteTrip } from '@/services/trip.service';
 import { apiErrorMessage } from '@/services/api-error';
 import { useAuthStore } from '@/stores/auth.store';
 import { useActivityStore } from '@/stores/activity.store';
@@ -50,28 +50,8 @@ async function fetchTrips() {
   loading.value = true;
   error.value = '';
   try {
-    let { data: trips } = await getTrips({ tab: tab.id === 'invited' ? 'all' : tab.id });
-    if (tab.id === 'invited') {
-      const candidates = trips.filter((trip) => trip.id && !ownsTrip(trip));
-      const invited: Trip[] = [];
-      // The list includes public trips, so check actual membership in bounded batches.
-      for (let index = 0; index < candidates.length && id === requestId; index += 8) {
-        const batch = await Promise.all(candidates.slice(index, index + 8).map(async (trip) => {
-          try {
-            const { data: details } = await getTripById(trip.id!);
-            return details.my_role === 'VIEWER' || details.my_role === 'EDITOR'
-              ? { ...trip, my_role: details.my_role, members_count: details.members_count ?? trip.members_count }
-              : null;
-          } catch (cause) {
-            const status = (cause as { statusCode?: number })?.statusCode;
-            if (status === 403 || status === 404) return null;
-            throw cause;
-          }
-        }));
-        invited.push(...batch.filter((trip) => trip !== null));
-      }
-      trips = invited;
-    } else if (tab.id === 'saved') {
+    let { data: trips } = await getTrips({ tab: tab.id === 'invited' ? 'shared' : tab.id });
+    if (tab.id === 'saved') {
       trips = trips.filter((trip) => trip.visibility === 'PUBLIC');
     }
     if (id !== requestId || userId !== auth.user?.id) return;

@@ -1,5 +1,5 @@
 import apiClient, { type PublicTripReadOptions } from './api.client';
-import type { CreateTripPayload, Trip, UnsplashPhoto } from '@/types/trip';
+import type { CreateTripPayload, Trip } from '@/types/trip';
 
 export interface CreatedTrip {
   id?: string | number;
@@ -32,7 +32,7 @@ export const uploadImage = async (file: File): Promise<string> => {
 };
 
 export const getTrips = (
-  params?: { tab?: 'mine' | 'all' | 'saved'; search?: string },
+  params?: { tab?: 'mine' | 'all' | 'saved' | 'shared'; search?: string },
   options?: PublicTripReadOptions,
 ) => apiClient.get<unknown, { data: Trip[] }>('/trips', { ...options, params });
 
@@ -49,6 +49,3 @@ export const deleteTrip = (id: string) => apiClient.delete(`/trips/${id}`);
 export const getUpcomingTrip = () => apiClient.get('/trips/upcoming');
 
 export const getTripStatistics = () => apiClient.get('/trips/statistics');
-
-export const searchCoverPhotos = (query: string) =>
-  apiClient.get('/unsplash', { params: { query } }) as unknown as Promise<{ photos: UnsplashPhoto[] }>;

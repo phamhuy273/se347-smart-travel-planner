@@ -15,7 +15,7 @@
 * **Frontend:** [Vue 3](https://vuejs.org/) (Composition API, `<script setup lang="ts">`), [Vite](https://vitejs.dev/).
 * **Styling:** [Tailwind CSS](https://tailwindcss.com/) (chuẩn màu Figma: Brand Orange `#F97316`, Ocean Blue `#0284C7`, Slate `#F8FAFC`).
 * **State & Routing:** [Pinia](https://pinia.vuejs.org/), [Vue Router 4](https://router.vuejs.org/) (2 Layouts: `MainLayout` & `PlannerLayout`).
-* **Bản đồ & Kéo thả (Module 3):** [Mapbox GL JS](https://www.mapbox.com/) & [vuedraggable](https://github.com/SortableJS/vue.draggable.next) (kéo thả với thuật toán Fractional Indexing).
+* **Bản đồ & Kéo thả (Module 3):** [MapLibre GL JS](https://maplibre.org/) & [vuedraggable](https://github.com/SortableJS/vue.draggable.next) (kéo thả với thuật toán Fractional Indexing).
 * **CI/CD & DevOps:** Docker Compose, GitHub Actions CI Workflow (`.github/workflows/ci.yml`).
 
 ---

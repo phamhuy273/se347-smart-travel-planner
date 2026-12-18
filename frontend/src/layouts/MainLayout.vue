@@ -6,7 +6,6 @@ import {
   Home,
   Map,
   Compass,
-  Globe,
   Search,
   SlidersHorizontal,
   Bell,
@@ -60,7 +59,6 @@ const menuItems = [
   { name: 'Trang chủ', path: '/dashboard', icon: Home },
   { name: 'Chuyến đi của tôi', path: '/trips', icon: Map },
   { name: 'Khám phá', path: '/explore', icon: Compass },
-  { name: 'Bản đồ thế giới', path: '/map', icon: Globe },
 ];
 
 const handleLogout = async () => {
