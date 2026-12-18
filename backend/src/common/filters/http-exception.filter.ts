@@ -31,8 +31,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = (exceptionResponse as any).message || message;
     } else if (typeof exceptionResponse === 'string') {
       message = exceptionResponse;
-    } else if (exception instanceof Error) {
-      message = exception.message;
     }
 
     // Accept URLs carry a credential. Drop the token, query and exception details.
@@ -46,8 +44,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = STATUS_CODES[status] || 'Request failed';
     }
 
+    // Chi tiết lỗi ngoài dự kiến chỉ ghi vào log, không trả cho client
     this.logger.error(
       `[${request.method}] ${path} - Status: ${status} - Message: ${JSON.stringify(message)}`,
+      exception instanceof HttpException || invitePath !== request.path
+        ? undefined
+        : (exception as Error)?.stack ?? String(exception),
     );
 
     response.status(status).json({

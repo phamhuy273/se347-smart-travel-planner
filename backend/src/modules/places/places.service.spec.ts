@@ -1,8 +1,23 @@
 import { describe, beforeEach, it, expect, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PlaceCategory } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { PlacesService } from './places.service';
+import { UpdatePlaceDto } from './dto/update-place.dto';
 import { PrismaService } from '../../prisma/prisma.service';
+
+describe('UpdatePlaceDto', () => {
+  it('rejects null for required columns but lets optional ones be cleared', async () => {
+    const invalid = async (body: object) =>
+      (await validate(plainToInstance(UpdatePlaceDto, body))).map((error) => error.property);
+
+    expect(await invalid({ place_name: null, latitude: null, category: null })).toEqual(
+      expect.arrayContaining(['place_name', 'latitude', 'category']),
+    );
+    expect(await invalid({ notes: null, start_time: null })).toEqual([]);
+  });
+});
 
 describe('PlacesService - Unit Tests', () => {
   let service: PlacesService;

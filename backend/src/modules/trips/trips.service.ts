@@ -129,11 +129,19 @@ export class TripsService {
         };
     }
 
-    return this.prisma.trip.findMany({
+    const trips = await this.prisma.trip.findMany({
       where,
-      include: tripListInclude,
+      include: {
+        ...tripListInclude,
+        members: { where: { user_id: userId }, select: { role: true } },
+      },
       orderBy: { created_at: 'desc' },
     });
+
+    return trips.map(({ members, ...trip }) => ({
+      ...trip,
+      my_role: resolveTripRole(trip.owner_id, userId, members[0]?.role),
+    }));
   }
 
   async findOne(userId: string, tripId: string) {

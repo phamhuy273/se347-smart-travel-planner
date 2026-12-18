@@ -10,6 +10,7 @@ import {
   Min,
   Max,
   Matches,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PlaceCategory } from '@prisma/client';
@@ -87,7 +88,7 @@ export class CreatePlaceDto {
       'Danh mục phân loại: ATTRACTION (Tham quan), RESTAURANT (Ăn uống), HOTEL (Khách sạn), TRANSPORT (Di chuyển), OTHER (Khác)',
     example: PlaceCategory.ATTRACTION,
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsEnum(PlaceCategory)
   category?: PlaceCategory;
 

@@ -511,6 +511,9 @@ describe(
         ).map((day) => day.date.toISOString().slice(0, 10));
 
       await patch({ end_date: '2025-12-31' }, 400);
+      await patch({ title: null }, 400);
+      await patch({ title: '  ' }, 400);
+      await patch({ start_date: null }, 400);
       assert.equal((await days()).length, 3);
 
       const shrunk = await patch({ start_date: '2026-02-28', end_date: '2026-02-28' });

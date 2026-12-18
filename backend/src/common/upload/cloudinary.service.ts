@@ -25,7 +25,7 @@ export class CloudinaryService {
   async uploadFile(file: FileToUpload, folder = 'wanderflow'): Promise<string> {
     return new Promise((resolve, reject) => {
       cloudinary.uploader
-        .upload_stream({ folder, resource_type: 'auto' }, (error, result) => {
+        .upload_stream({ folder, resource_type: 'image' }, (error, result) => {
           if (error || !result) {
             this.logger.error('Cloudinary upload error:', error);
             return reject(error || new Error('Upload failed without result'));
