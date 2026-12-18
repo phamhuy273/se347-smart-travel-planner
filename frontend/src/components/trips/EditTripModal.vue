@@ -24,6 +24,11 @@ const form = reactive({
   end_date: props.trip.end_date?.slice(0, 10) || '',
 });
 
+const isShortened = computed(() => {
+  const days = getTripDayCount(form.start_date, form.end_date);
+  return days > 0 && days < getTripDayCount(props.trip.start_date ?? '', props.trip.end_date ?? '');
+});
+
 onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(clearCoverSelection);
 
@@ -104,6 +109,7 @@ async function save() {
               <label><span class="flex items-center gap-1.5"><CalendarDays :size="15" /> Ngày đi</span><input v-model="form.start_date" type="date" required /></label>
               <label><span class="flex items-center gap-1.5"><CalendarDays :size="15" /> Ngày về</span><input v-model="form.end_date" type="date" :min="form.start_date" required /></label>
             </div>
+            <p v-if="isShortened" class="text-xs text-amber-700">Địa điểm ở những ngày bị cắt sẽ được chuyển vào Kho lưu tạm.</p>
             <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
               <div class="grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-teal-50 text-teal-700">
                 <img v-if="coverPreview" :src="coverPreview" alt="Ảnh bìa xem trước" class="h-full w-full object-cover" />
