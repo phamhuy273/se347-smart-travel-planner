@@ -23,7 +23,7 @@ import { exploreService, type TripCommentItem } from '@/services/explore.service
 import { useAuthStore } from '@/stores/auth.store';
 import { usePlannerStore } from '@/stores/plannerStore';
 import { useToastStore } from '@/stores/toast.store';
-import PlannerMap from '@/components/map/PlannerMap.vue';
+import PlannerMap from '@/components/map/AsyncPlannerMap';
 import { exportTripToPdf } from '@/utils/exportTripPdf';
 
 const route = useRoute();

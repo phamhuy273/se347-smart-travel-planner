@@ -342,6 +342,14 @@ export const usePlannerStore = defineStore('planner', () => {
     activePlaceId.value = id;
   };
 
+  // Day creation and route optimization write outside the per-trip place queue.
+  const directWrites = new Set<Promise<unknown>>();
+  const trackWrite = <T>(request: Promise<T>) => {
+    directWrites.add(request);
+    return request.finally(() => directWrites.delete(request));
+  };
+  const hasPendingWrites = () => directWrites.size > 0 || queues.has(tripId.value);
+
   const addDay = async () => {
     if (isReadOnly.value) return;
     lastError.value = '';
@@ -361,7 +369,7 @@ export const usePlannerStore = defineStore('planner', () => {
     try {
       markLocalMutation();
       const targetId = tripId.value;
-      const res: any = await addTripDay(targetId);
+      const res: any = await trackWrite(addTripDay(targetId));
       if (tripId.value !== targetId) return;
       const created = res?.data || res;
       const dateStr =
@@ -587,7 +595,7 @@ export const usePlannerStore = defineStore('planner', () => {
     if (tripId.value && tripId.value !== 'demo-trip-1' && !dayId.startsWith('day-')) {
       try {
         markLocalMutation();
-        await placeService.batchReorderDayPlaces(tripId.value, dayId, result.orderedIds);
+        await trackWrite(placeService.batchReorderDayPlaces(tripId.value, dayId, result.orderedIds));
       } catch (err) {
         day.places = JSON.parse(prevPlacesSnapshot);
         lastError.value = extractErrorMessage(err, 'Không thể lưu thứ tự tối ưu xuống máy chủ. Đã hoàn tác.');
@@ -631,6 +639,7 @@ export const usePlannerStore = defineStore('planner', () => {
     isOwner,
     lastError,
     lastLocalMutationAt,
+    hasPendingWrites,
     destinationCoordinates,
     days,
     unassignedPlaces,

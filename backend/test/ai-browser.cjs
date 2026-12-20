@@ -122,6 +122,8 @@ const db = new PrismaClient();
     await page.goto('http://localhost:5173/planner/' + manual.id);
     const addDay = page.getByRole('button', { name: 'Thêm ngày', exact: true });
     await addDay.waitFor();
+    await page.getByText('Trực tiếp', { exact: true }).first().waitFor();
+    const token = await page.evaluate(() => localStorage.getItem('access_token'));
     let unblock;
     const gate = new Promise(resolve => { unblock = resolve; });
     let requests = 0;
@@ -133,12 +135,27 @@ const db = new PrismaClient();
     try {
       await addDay.click();
       assert.ok(await addDay.isDisabled());
+      // Another client adds a stop while the local add-day request is blocked.
+      const stop = await page.request.post(
+        'http://localhost:3002/api/v1/trips/' + manual.id + '/places',
+        {
+          headers: { Authorization: 'Bearer ' + token },
+          data: {
+            trip_day_id: manual.days.find(day => day.day_number === 1).id,
+            place_name: 'Hồ Gươm · Đồng bộ',
+            latitude: 21.0285,
+            longitude: 105.852,
+          },
+        },
+      );
+      assert.equal(stop.status(), 201);
       assert.ok(await page.getByRole('button', { name: /Thêm ngày 4/ }).isDisabled());
     } finally {
       unblock();
     }
     await page.getByText(/01 – 04\/03\/2027/).first().waitFor();
     assert.equal(requests, 1);
+    await page.getByText('Hồ Gươm · Đồng bộ', { exact: true }).first().waitFor();
     await page.reload();
     await page.getByText(/01 – 04\/03\/2027/).first().waitFor();
     assert.equal(await db.tripDay.count({ where: { trip_id: manual.id } }), 4);

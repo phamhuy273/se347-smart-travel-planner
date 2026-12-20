@@ -3,6 +3,7 @@ import { cardPhotos, isPlacePhoto, lookupPlaceMedia } from '@/services/goong.ser
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { usePlannerStore } from '@/stores/plannerStore';
 import { useToastStore } from '@/stores/toast.store';
 import { drivingRouteVersion, roadLeg, roadSummary } from '@/services/routing.service';
@@ -38,6 +39,8 @@ const emit = defineEmits<{
 const plannerStore = usePlannerStore();
 const toastStore = useToastStore();
 const mapContainer = ref<HTMLElement | null>(null);
+// Vite không tự đóng gói worker của MapLibre 6, thiếu dòng này thì bản build không vẽ được tuyến đường.
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 let map: maplibregl.Map | null = null;
 const markersMap = new Map<string, MarkerRecord>();
 let worldMarkers: maplibregl.Marker[] = [];

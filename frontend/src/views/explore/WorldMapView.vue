@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Compass, MapPin, CalendarDays, ArrowRight, Globe2, Bookmark, Users, Loader2 } from 'lucide-vue-next';
-import PlannerMap, { type WorldPin } from '@/components/map/PlannerMap.vue';
+import PlannerMap, { type WorldPin } from '@/components/map/AsyncPlannerMap';
 import { destinations } from '@/components/explore/destinations';
 import { getTrips } from '@/services/trip.service';
 import { useAuthStore } from '@/stores/auth.store';

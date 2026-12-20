@@ -10,7 +10,7 @@ import { placeService } from '@/services/place.service';
 import { exploreService } from '@/services/explore.service';
 import PlaceSearchPanel from '@/components/planner/PlaceSearchPanel.vue';
 import DayColumn from '@/components/planner/DayColumn.vue';
-import PlannerMap from '@/components/map/PlannerMap.vue';
+import PlannerMap from '@/components/map/AsyncPlannerMap';
 import PlaceDetailDrawer from '@/components/planner/PlaceDetailDrawer.vue';
 import InviteShareModal from '@/components/planner/InviteShareModal.vue';
 import ChecklistDrawer from '@/components/planner/ChecklistDrawer.vue';
@@ -57,6 +57,7 @@ const liveConnected = ref(false);
 const isCloningTrip = ref(false);
 
 let tripEventSource: EventSource | null = null;
+let syncVersion = 0;
 let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 
@@ -73,22 +74,41 @@ const disconnectTripStream = () => {
   liveConnected.value = false;
 };
 
-const syncTripFromServer = async (id: string) => {
-  try {
-    const fresh = plannerStore.myRole === 'VIEWER'
-      ? await exploreService.getPublicTrip(id).catch(() => placeService.getTripItinerary(id))
-      : await placeService.getTripItinerary(id);
-    if (fresh?.days) {
-      const tripMeta = fresh.trip || fresh;
+// A collaborator can edit while a local save is in flight. Coalesce events,
+// then read once writes have settled instead of ignoring every recent event.
+const scheduleTripSync = (id: string, source: EventSource) => {
+  if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+  const version = ++syncVersion;
+  const recentEdit = Date.now() - plannerStore.lastLocalMutationAt < 1500;
+  syncDebounceTimer = setTimeout(async () => {
+    syncDebounceTimer = null;
+    if (source !== tripEventSource || plannerStore.tripId !== id) return;
+    if (plannerStore.hasPendingWrites()) return scheduleTripSync(id, source);
+
+    const before = plannerStore.lastLocalMutationAt;
+    try {
+      const fresh = plannerStore.myRole === 'VIEWER'
+        ? await exploreService.getPublicTrip(id).catch(() => placeService.getTripItinerary(id))
+        : await placeService.getTripItinerary(id);
+      if (version !== syncVersion || source !== tripEventSource || plannerStore.tripId !== id || !fresh?.days) return;
+      if (plannerStore.hasPendingWrites() || plannerStore.lastLocalMutationAt !== before) {
+        return scheduleTripSync(id, source);
+      }
+      const active = plannerStore.activePlaceId;
+      const saveError = plannerStore.lastError;
       plannerStore.initTrip(
-        { ...tripMeta, id, my_role: plannerStore.myRole },
+        { ...(fresh.trip || fresh), id, my_role: plannerStore.myRole },
         { days: fresh.days, unassigned_places: fresh.unassigned_places || [] },
       );
-      toastStore.info('Lịch trình vừa được đồng bộ từ cộng tác viên.');
+      plannerStore.lastError = saveError;
+      if (active && plannerStore.allMapPlaces.some(p => p.id === active)) {
+        plannerStore.setActivePlace(active);
+      }
+      if (!recentEdit) toastStore.info('Lịch trình vừa được đồng bộ từ cộng tác viên.');
+    } catch {
+      // Keep the current itinerary on transient network errors.
     }
-  } catch {
-    // Ignore transient sync failures
-  }
+  }, 350);
 };
 
 const connectTripStream = (id: string) => {
@@ -108,13 +128,9 @@ const connectTripStream = (id: string) => {
     try {
       const payload = JSON.parse(event.data);
       if (payload?.type !== 'trip_update') return;
-      // Ignore echo shortly after local mutation
-      if (Date.now() - plannerStore.lastLocalMutationAt < 1500) return;
-
-      if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
-      syncDebounceTimer = setTimeout(() => {
-        syncTripFromServer(id);
-      }, 350);
+      if (tripEventSource === event.currentTarget && tripEventSource) {
+        scheduleTripSync(id, tripEventSource);
+      }
     } catch {
       // Ignore heartbeat ping
     }
