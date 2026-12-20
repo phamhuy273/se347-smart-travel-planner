@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatTravelDates } from '@/utils/trip-date';
 import AiPlanner from '@/components/trips/AiPlanner.vue'
-import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePlannerStore } from '@/stores/plannerStore';
 import { useToastStore } from '@/stores/toast.store';
@@ -49,7 +49,10 @@ const toastStore = useToastStore();
 const workspaceRef = ref<HTMLElement | null>(null);
 
 const tripDestination = ref('');
-const tripDateRange = ref('');
+const tripDateRange = computed(() => {
+  const { tripStartDate, tripEndDate } = plannerStore;
+  return tripStartDate && tripEndDate ? formatTravelDates(tripStartDate, tripEndDate) : '';
+});
 const liveConnected = ref(false);
 const isCloningTrip = ref(false);
 
@@ -127,7 +130,6 @@ const loadTripData = async (id: string) => {
   if (!id || id === 'demo-trip-1') {
     plannerStore.loadDemoData();
     tripDestination.value = plannerStore.tripDestination;
-    tripDateRange.value = '10/10/2026 - 12/10/2026';
     return;
   }
 
@@ -144,9 +146,6 @@ const loadTripData = async (id: string) => {
       const meta = tripData || itineraryData.trip || {};
       plannerStore.initTrip(meta, itineraryData);
       tripDestination.value = meta.destination || '';
-      if (meta.start_date && meta.end_date) {
-        tripDateRange.value = formatTravelDates(meta.start_date, meta.end_date);
-      }
       connectTripStream(id);
       return;
     }
@@ -159,16 +158,10 @@ const loadTripData = async (id: string) => {
         { days: publicTrip.days || [], unassigned_places: publicTrip.unassigned_places || [] },
       );
       tripDestination.value = publicTrip.destination || '';
-      if (publicTrip.start_date && publicTrip.end_date) {
-        tripDateRange.value = formatTravelDates(publicTrip.start_date, publicTrip.end_date);
-      }
       connectTripStream(id);
     } else if (tripData) {
       plannerStore.initTrip(tripData, null);
       tripDestination.value = tripData.destination || '';
-      if (tripData.start_date && tripData.end_date) {
-        tripDateRange.value = formatTravelDates(tripData.start_date, tripData.end_date);
-      }
     }
   } catch (err) {
     console.error('Lỗi khi tải dữ liệu chuyến đi:', err);
@@ -226,8 +219,15 @@ const showInviteModal = ref(false);
 const showChecklistDrawer = ref(false);
 const isExportingPdf = ref(false);
 
+const isAddingDay = ref(false);
 const handleAddDay = async () => {
-  await plannerStore.addDay();
+  if (isAddingDay.value) return;
+  isAddingDay.value = true;
+  try {
+    await plannerStore.addDay();
+  } finally {
+    isAddingDay.value = false;
+  }
 };
 
 const handleExportPdf = async () => {
@@ -499,6 +499,8 @@ const stopDragRight = () => {
           v-if="!plannerStore.isReadOnly"
           type="button"
           class="h-8 flex items-center gap-1.5 px-3.5 rounded-full bg-brand-blue hover:bg-blue-600 text-white font-bold text-xs shadow-sm transition cursor-pointer"
+          :disabled="isAddingDay"
+          :aria-busy="isAddingDay"
           @click="handleAddDay"
         >
           <Plus class="w-3.5 h-3.5" />
@@ -579,17 +581,19 @@ const stopDragRight = () => {
         />
 
         <!-- Button: Add Day Column -->
-        <div
+        <button type="button"
           v-if="!plannerStore.isReadOnly"
           class="w-72 flex-shrink-0 border-2 border-dashed border-slate-300 rounded-3xl h-full flex flex-col items-center justify-center text-slate-400 hover:border-brand-blue hover:text-brand-blue transition cursor-pointer p-6 bg-white/40 group"
+          :disabled="isAddingDay"
+          :aria-busy="isAddingDay"
           @click="handleAddDay"
         >
-          <div class="w-12 h-12 rounded-full bg-white shadow-md flex items-center justify-center mb-2 group-hover:scale-110 transition">
+          <span class="w-12 h-12 rounded-full bg-white shadow-md flex items-center justify-center mb-2 group-hover:scale-110 transition">
             <Plus class="w-6 h-6 text-brand-blue" />
-          </div>
+          </span>
           <span class="text-xs font-bold text-slate-700 group-hover:text-brand-blue">Thêm ngày {{ plannerStore.days.length + 1 }}</span>
-          <p class="text-xs text-slate-500 mt-1">Mở rộng thêm ngày cho lịch trình của bạn</p>
-        </div>
+          <span class="text-xs text-slate-500 mt-1">Mở rộng thêm ngày cho lịch trình của bạn</span>
+        </button>
       </div>
 
       <!-- Right Resizable Handle Bar for Mapbox Map -->

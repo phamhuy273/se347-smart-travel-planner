@@ -360,7 +360,9 @@ export const usePlannerStore = defineStore('planner', () => {
 
     try {
       markLocalMutation();
-      const res: any = await addTripDay(tripId.value);
+      const targetId = tripId.value;
+      const res: any = await addTripDay(targetId);
+      if (tripId.value !== targetId) return;
       const created = res?.data || res;
       const dateStr =
         typeof created.date === 'string'

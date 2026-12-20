@@ -344,7 +344,7 @@ export class TripsService {
 
     const updated = newStart || newEnd
       ? await this.updateDates(tripId, data, newStart, newEnd)
-      : await this.prisma.trip.update({ where: { id: tripId }, data });
+      : await this.prisma.trip.update({ where: { id: tripId }, data, include: tripListInclude });
     this.realtime?.emitTripUpdate(tripId, { action: 'trip_updated' });
     return updated;
   }
@@ -371,6 +371,7 @@ export class TripsService {
       return tx.trip.update({
         where: { id: tripId },
         data: { ...data, start_date: startDate, end_date: endDate },
+        include: tripListInclude,
       });
     });
   }

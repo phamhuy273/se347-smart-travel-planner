@@ -107,7 +107,7 @@ const db = new PrismaClient();
     await click('Tạo chuyến đi');
     await page.getByPlaceholder('Ví dụ: Khám phá Đà Lạt').fill('Thủ công');
     await page
-      .getByPlaceholder('Tìm thành phố hoặc quốc gia...')
+      .getByPlaceholder('Thành phố, quốc gia')
       .fill('Hà Nội');
     const dates = page.locator('.create-trip-form input[type=date]');
     await dates.first().fill('2027-03-01');
@@ -119,7 +119,30 @@ const db = new PrismaClient();
       include: { days: true },
     });
     assert.equal(manual.days.length, 3);
-    console.log('PASS AI + manual');
+    await page.goto('http://localhost:5173/planner/' + manual.id);
+    const addDay = page.getByRole('button', { name: 'Thêm ngày', exact: true });
+    await addDay.waitFor();
+    let unblock;
+    const gate = new Promise(resolve => { unblock = resolve; });
+    let requests = 0;
+    await page.route('**/trips/' + manual.id + '/days', async route => {
+      requests++;
+      await gate;
+      await route.continue();
+    });
+    try {
+      await addDay.click();
+      assert.ok(await addDay.isDisabled());
+      assert.ok(await page.getByRole('button', { name: /Thêm ngày 4/ }).isDisabled());
+    } finally {
+      unblock();
+    }
+    await page.getByText(/01 – 04\/03\/2027/).first().waitFor();
+    assert.equal(requests, 1);
+    await page.reload();
+    await page.getByText(/01 – 04\/03\/2027/).first().waitFor();
+    assert.equal(await db.tripDay.count({ where: { trip_id: manual.id } }), 4);
+    console.log('PASS AI + manual + add day');
   } catch (e) {
     console.log(
       page.url(),

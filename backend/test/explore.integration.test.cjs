@@ -12,7 +12,6 @@ const { JwtService } = require('@nestjs/jwt');
 const request = require('supertest');
 const {
   ExploreController,
-  TripSocialController,
 } = require('../dist/modules/explore/explore.controller');
 const { ExploreService } = require('../dist/modules/explore/explore.service');
 const { TripsController } = require('../dist/modules/trips/trips.controller');
@@ -145,11 +144,13 @@ describe(
         });
       }
       const fixture = await Test.createTestingModule({
-        controllers: [ExploreController, TripSocialController, TripsController],
+        controllers: [ExploreController, TripsController],
         providers: [
           ExploreService,
           TripsService,
           JwtAuthGuard,
+          { provide: JwtService, useValue: jwt },
+          { provide: ConfigService, useValue: new ConfigService({ JWT_SECRET: 'explore-integration-only' }) },
           { provide: PrismaService, useValue: prisma },
           {
             provide: JwtStrategy,
@@ -207,15 +208,17 @@ describe(
         detail.body.days[1].place_items.map((place) => place.place_name),
         ['Lunch', 'Museum'],
       );
-      assert.equal(detail.body.place_items[0].place_name, 'Pool');
+      assert.deepEqual(detail.body.unassigned_places, []);
+      assert.equal(detail.body.place_items, undefined);
+      assert.ok(detail.body.days.every(day => day.place_items.every(place => !('notes' in place))));
       await request(http)
         .get(`/api/v1/trips/${unlistedTrip.id}/public`)
         .expect(200);
       for (const trip of [privateTrip, deletedTrip]) {
-        await request(http).get(`/api/v1/trips/${trip.id}/public`).expect(404);
+        await request(http).get(`/api/v1/trips/${trip.id}/public`).expect(trip === privateTrip ? 403 : 404);
         await request(http)
           .get(`/api/v1/trips/${trip.id}/comments`)
-          .expect(404);
+          .expect(trip === privateTrip ? 403 : 404);
       }
       // The existing authenticated trip controller must stay protected.
       await request(http).get(`/api/v1/trips/${publicTrip.id}`).expect(401);
@@ -223,9 +226,9 @@ describe(
 
     it('filters inclusive durations at 1/3/4/7/8 days and combines destination with pagination', async () => {
       for (const [duration, expected] of [
-        ['1-3', 2],
-        ['4-7', 2],
-        ['8+', 1],
+        ['short', 2],
+        ['medium', 2],
+        ['long', 1],
       ]) {
         const result = await request(http)
           .get('/api/v1/explore')
@@ -239,7 +242,7 @@ describe(
         .query({ destination: "%' OR true --" })
         .expect(200);
       assert.equal(empty.body.total, 0);
-      const newest = await request(http).get('/api/v1/explore').expect(200);
+      const newest = await request(http).get('/api/v1/explore?sort=newest').expect(200);
       assert.ok(
         new Date(newest.body.items[0].created_at) >=
           new Date(newest.body.items.at(-1).created_at),
@@ -266,7 +269,7 @@ describe(
           .expect(401);
       }
       await request(http)
-        .delete(`/api/v1/trips/${publicTrip.id}/comments`)
+        .delete(`/api/v1/trips/${publicTrip.id}/comments/${publicTrip.id}`)
         .expect(401);
       await request(http)
         .post(`/api/v1/trips/${publicTrip.id}/like`)
@@ -281,15 +284,15 @@ describe(
       }
     });
 
-    it('toggles likes/bookmarks, serializes concurrent toggles and sorts by likes', async () => {
+    it('toggles likes/bookmarks, serializes concurrent toggles and ranks popular trips', async () => {
       const url = `/api/v1/trips/${publicTrip.id}`;
       const liked = await request(http)
         .post(`${url}/like`)
         .set(auth())
         .expect(200);
-      assert.deepEqual(liked.body, { liked: true, like_count: 1 });
+      assert.deepEqual(liked.body, { liked: true, likes_count: 1 });
       let ranked = await request(http)
-        .get('/api/v1/explore?sort=likes')
+        .get('/api/v1/explore?sort=popular')
         .expect(200);
       assert.equal(ranked.body.items[0].id, publicTrip.id);
       const unliked = await request(http)
@@ -319,7 +322,7 @@ describe(
             .post(`/api/v1/trips/${trip.id}/${route}`)
             .set(auth())
             .send(route === 'comments' ? { content: 'Hello' } : {})
-            .expect(404);
+            .expect(trip === privateTrip ? 403 : 404);
         }
       }
     });
@@ -338,7 +341,7 @@ describe(
         'id',
       ]);
       const listed = await request(http).get(url).expect(200);
-      assert.equal(listed.body.total, 1);
+      assert.equal(listed.body.length, 1);
       await request(http)
         .delete(`${url}/${created.body.id}`)
         .set(auth(strangerToken))
@@ -347,10 +350,9 @@ describe(
         .delete(`/api/v1/trips/${unlistedTrip.id}/comments/${created.body.id}`)
         .set(auth())
         .expect(404);
-      await request(http).delete(url).set(auth()).expect(400);
+      await request(http).delete(`${url}/invalid`).set(auth()).expect(400);
       await request(http)
-        .delete(url)
-        .query({ comment_id: created.body.id })
+        .delete(`${url}/${created.body.id}`)
         .set(auth())
         .expect(200);
       const another = await request(http)
@@ -368,7 +370,7 @@ describe(
       );
     });
 
-    it('deep copies into independent IDs, copies the pool and atomically counts concurrent clones', async () => {
+    it('deep copies into independent IDs, keeps the pool private and atomically counts concurrent clones', async () => {
       const original = await prisma.trip.findUnique({
         where: { id: publicTrip.id },
         include: { days: true, place_items: true },
@@ -379,18 +381,19 @@ describe(
       ]);
       for (const response of copies) {
         assert.equal(response.status, 201, JSON.stringify(response.body));
-        const copy = response.body;
+        const copy = await prisma.trip.findUniqueOrThrow({
+          where: { id: response.body.id },
+          include: { days: { include: { place_items: true } }, place_items: true },
+        });
         assert.equal(copy.owner_id, visitor.id);
         assert.equal(copy.visibility, 'PRIVATE');
         assert.equal(copy.clone_count, 0);
         assert.equal(copy.source_trip_id, publicTrip.id);
         assert.notEqual(copy.id, publicTrip.id);
         assert.equal(copy.days.length, original.days.length);
-        assert.equal(copy.place_items.length, 1);
-        for (const place of [
-          ...copy.days.flatMap((day) => day.place_items),
-          ...copy.place_items,
-        ]) {
+        assert.equal(copy.place_items.length, 2);
+        assert.ok(copy.place_items.every(p => p.trip_day_id && p.notes === null));
+        for (const place of copy.place_items) {
           const source = original.place_items.find(
             (item) => item.place_name === place.place_name,
           );
@@ -405,7 +408,6 @@ describe(
             'category',
             'start_time',
             'duration_minutes',
-            'notes',
             'order_index',
           ]) {
             assert.equal(place[field], source[field]);
@@ -443,12 +445,12 @@ describe(
       });
       assert.equal(updated.clone_count, original.clone_count + 2);
       const sorted = await request(http)
-        .get('/api/v1/explore?sort=clones')
+        .get('/api/v1/explore?sort=most_cloned')
         .expect(200);
       assert.equal(sorted.body.items[0].id, publicTrip.id);
-      const firstPlace = copies[0].body.days.flatMap(
-        (day) => day.place_items,
-      )[0];
+      const firstPlace = await prisma.placeItem.findFirstOrThrow({
+        where: { trip_id: copies[0].body.id },
+      });
       await prisma.placeItem.update({
         where: { id: firstPlace.id },
         data: { notes: 'Changed clone only' },
@@ -465,6 +467,75 @@ describe(
         .post(`/api/v1/trips/${unlistedTrip.id}/clone`)
         .set(auth())
         .expect(201);
+    });
+
+    it('resizes trip days with the date range and keeps places of removed days in the pool', async () => {
+      const trip = await prisma.trip.create({
+        data: {
+          ...tripData('Resize', 'PRIVATE'),
+          days: {
+            create: [1, 2, 3].map((day) => ({
+              day_number: day,
+              date: new Date(Date.UTC(2026, 0, day)),
+            })),
+          },
+        },
+        include: { days: { orderBy: { day_number: 'asc' } } },
+      });
+      const place = (name, dayIndex, order_index) =>
+        prisma.placeItem.create({
+          data: {
+            trip_id: trip.id,
+            trip_day_id: dayIndex === null ? null : trip.days[dayIndex].id,
+            place_name: name,
+            latitude: 1,
+            longitude: 2,
+            order_index,
+          },
+        });
+      await place('Pool first', null, 1000);
+      await place('Day 1', 0, 1000);
+      await place('Day 3', 2, 1000);
+      await place('Day 2', 1, 5000);
+      const patch = (body, status = 200) =>
+        request(http)
+          .patch(`/api/v1/trips/${trip.id}`)
+          .set(auth(ownerToken))
+          .send(body)
+          .expect(status);
+      const days = async () =>
+        (
+          await prisma.tripDay.findMany({
+            where: { trip_id: trip.id },
+            orderBy: { day_number: 'asc' },
+          })
+        ).map((day) => day.date.toISOString().slice(0, 10));
+
+      await patch({ end_date: '2025-12-31' }, 400);
+      await patch({ title: null }, 400);
+      await patch({ title: '  ' }, 400);
+      await patch({ start_date: null }, 400);
+      assert.equal((await days()).length, 3);
+
+      const shrunk = await patch({ start_date: '2026-02-28', end_date: '2026-02-28' });
+      assert.equal(shrunk.body._count.days, 1);
+      assert.equal(shrunk.body.owner.id, owner.id);
+      assert.deepEqual(await days(), ['2026-02-28']);
+      const pool = await prisma.placeItem.findMany({
+        where: { trip_id: trip.id, trip_day_id: null },
+        orderBy: { order_index: 'asc' },
+      });
+      assert.deepEqual(
+        pool.map((item) => item.place_name),
+        ['Pool first', 'Day 2', 'Day 3'],
+      );
+
+      await patch({ end_date: '2026-03-02' });
+      assert.deepEqual(await days(), ['2026-02-28', '2026-03-01', '2026-03-02']);
+      assert.equal(
+        (await prisma.placeItem.findFirst({ where: { trip_id: trip.id, place_name: 'Day 1' } })).trip_day_id,
+        trip.days[0].id,
+      );
     });
 
     it('rolls back Trip, TripDay, PlaceItem and clone_count if the final source update fails', async () => {
@@ -494,7 +565,7 @@ describe(
       await prisma.$executeRaw`ALTER TABLE trips ADD CONSTRAINT explore_test_clone_failure CHECK (title <> 'Rollback source' OR clone_count = 0)`;
       try {
         await assert.rejects(
-          new ExploreService(prisma).clone(rollback.id, visitor.id),
+          new ExploreService(prisma).cloneTrip(rollback.id, visitor.id),
         );
         assert.deepEqual(await counts(), beforeCounts);
         assert.equal(
