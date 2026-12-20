@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { imageInputHint, imageInputTypes, isSupportedImage } from '@/utils/image-input';
+import { useToastStore } from '@/stores/toast.store';
 import { formatTravelDates } from '@/utils/trip-date';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
@@ -68,9 +70,14 @@ const triggerBannerInput = (e?: Event) => {
   bannerFileInput.value?.click();
 };
 
+const toastStore = useToastStore();
 const onBannerFileSelected = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
+  if (!isSupportedImage(file)) {
+    toastStore.error(imageInputHint);
+    return;
+  }
 
   try {
     isUploadingBanner.value = true;
@@ -85,8 +92,8 @@ const onBannerFileSelected = async (e: Event) => {
         text: `Bạn đã cập nhật ảnh bìa chuyến đi "${upcomingTrip.value.title}"`,
       });
     }
-  } catch (err) {
-    console.error('Lỗi tải ảnh bìa:', err);
+  } catch {
+    toastStore.error('Không tải được ảnh bìa. Vui lòng thử lại.');
   } finally {
     isUploadingBanner.value = false;
     if (bannerFileInput.value) bannerFileInput.value.value = '';
@@ -1056,7 +1063,7 @@ const scrollFeatured = (direction: 'left' | 'right') => {
   <input
     ref="bannerFileInput"
     type="file"
-    accept="image/*"
+    :accept="imageInputTypes"
     class="hidden"
     @click.stop
     @change="onBannerFileSelected"

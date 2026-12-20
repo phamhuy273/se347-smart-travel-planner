@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { imageInputHint, imageInputTypes, isSupportedImage } from '@/utils/image-input';
 import { CalendarDays, Route, X, ImagePlus, LockKeyhole, Link2, Globe2 } from 'lucide-vue-next';
 import AiPlanner from './AiPlanner.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -111,8 +112,8 @@ onBeforeUnmount(() => {
 const onFileChange = async (event: Event) => {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    formError.value = 'Ảnh phải nhỏ hơn 10MB.';
+  if (!isSupportedImage(file)) {
+    formError.value = imageInputHint;
     return;
   }
   revokePreview();
@@ -340,9 +341,9 @@ const submitTrip = async () => {
               <div v-else>
                 <span class="upload-symbol" aria-hidden="true"><ImagePlus :size="21" /></span>
                 <strong>{{ isUploadingCover ? 'Đang tải ảnh…' : 'Chọn ảnh bìa' }}</strong>
-                <small>JPG, PNG, WEBP · Tối đa 10 MB</small>
+                <small>{{ imageInputHint }}</small>
               </div>
-              <input type="file" accept="image/jpeg,image/png,image/webp" :disabled="isUploadingCover" @change="onFileChange" />
+              <input type="file" :accept="imageInputTypes" :disabled="isUploadingCover" @change="onFileChange" />
             </label>
           </fieldset>
 

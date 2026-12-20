@@ -1,8 +1,23 @@
 import { describe, beforeEach, it, expect, vi } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PlaceCategory } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { PlacesService } from './places.service';
+import { UpdatePlaceDto } from './dto/update-place.dto';
 import { PrismaService } from '../../prisma/prisma.service';
+
+describe('UpdatePlaceDto', () => {
+  it('rejects null for required columns but lets optional ones be cleared', async () => {
+    const invalid = async (body: object) =>
+      (await validate(plainToInstance(UpdatePlaceDto, body))).map((error) => error.property);
+
+    expect(await invalid({ place_name: null, latitude: null, category: null })).toEqual(
+      expect.arrayContaining(['place_name', 'latitude', 'category']),
+    );
+    expect(await invalid({ notes: null, start_time: null })).toEqual([]);
+  });
+});
 
 describe('PlacesService - Unit Tests', () => {
   let service: PlacesService;
@@ -20,6 +35,7 @@ describe('PlacesService - Unit Tests', () => {
       placeItem: {
         findFirst: vi.fn(),
         findUnique: vi.fn(),
+        findUniqueOrThrow: vi.fn(),
         findMany: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
@@ -95,6 +111,16 @@ describe('PlacesService - Unit Tests', () => {
   // 2. KIỂM THỬ NGHIỆP VỤ CRUD
   // ===========================================================================
   describe('CRUD Operations', () => {
+    it('returns the rebalanced order_index, not the one from before rebalancing', async () => {
+      prismaMock.placeItem.findUnique.mockResolvedValue({ id: 'p', trip_id: 't', trip_day_id: 'd' });
+      prismaMock.placeItem.findMany.mockResolvedValue([{ id: 'a' }, { id: 'p' }]);
+      prismaMock.placeItem.findUniqueOrThrow.mockResolvedValue({ id: 'p', order_index: 2000 });
+
+      await expect(
+        service.reorderPlace('p', { prev_order_index: 1, next_order_index: 1.000001 }),
+      ).resolves.toMatchObject({ order_index: 2000 });
+    });
+
     const mockTripId = 'trip-uuid-123';
     const mockPlaceId = 'place-uuid-456';
 

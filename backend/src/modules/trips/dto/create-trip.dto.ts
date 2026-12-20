@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { TripVisibility } from '@prisma/client';
 
@@ -33,7 +34,7 @@ export class CreateTripDto {
   @IsString({ message: 'Ảnh bìa phải là chuỗi' })
   cover_image_url?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsEnum(TripVisibility, { message: 'Chế độ hiển thị không hợp lệ' })
   visibility?: TripVisibility;
 }

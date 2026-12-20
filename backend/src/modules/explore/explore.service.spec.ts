@@ -80,6 +80,17 @@ describe('ExploreService', () => {
     expect(res).toEqual({ liked: true, likes_count: 1 });
   });
 
+  it('excludes private notes and unassigned places from the public itinerary', async () => {
+    prisma.trip.findFirst.mockResolvedValue({
+      owner_id: 'u1', visibility: TripVisibility.PUBLIC, members: [], days: [], _count: {},
+    });
+    prisma.placeItem.findMany.mockResolvedValue([{ notes: 'private' }]);
+    const trip = await service.getPublicTrip('src-trip', null);
+    expect(trip.unassigned_places).toEqual([]);
+    expect(prisma.trip.findFirst.mock.calls[1][0].include.days.include.place_items.omit)
+      .toEqual({ notes: true });
+  });
+
   it('deep clones trip, days, places and increments clone_count in transaction', async () => {
     const sourceTrip = {
       id: 'src-trip',
@@ -113,7 +124,8 @@ describe('ExploreService', () => {
       ],
     };
 
-    prisma.trip.findFirst.mockResolvedValue(sourceTrip);
+    const pool = { ...sourceTrip.place_items[0], trip_day_id: null };
+    prisma.trip.findFirst.mockResolvedValue({ ...sourceTrip, place_items: [...sourceTrip.place_items, pool] });
     prisma.trip.create.mockResolvedValue({ id: 'new-trip', title: 'Da Lat Trip (Bản sao)' });
     prisma.tripDay.create.mockResolvedValue({ id: 'new-day-1' });
     prisma.placeItem.createMany.mockResolvedValue({ count: 1 });
@@ -124,12 +136,17 @@ describe('ExploreService', () => {
     expect(prisma.placeItem.createMany).toHaveBeenCalledWith({
       data: [
         expect.objectContaining({
+          notes: null,
           trip_id: 'new-trip',
           trip_day_id: 'new-day-1',
           place_name: 'Ho Xuan Huong',
         }),
       ],
     });
+    await service.cloneTrip('src-trip', 'u1');
+    expect(prisma.placeItem.createMany.mock.calls[1][0].data).toMatchObject([
+      { notes: 'Nice' }, { trip_day_id: null, notes: 'Nice' },
+    ]);
     expect(prisma.trip.update).toHaveBeenCalledWith({
       where: { id: 'src-trip' },
       data: { clone_count: { increment: 1 } },

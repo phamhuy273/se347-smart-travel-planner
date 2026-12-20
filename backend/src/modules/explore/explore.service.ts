@@ -180,6 +180,7 @@ export class ExploreService {
           orderBy: { day_number: 'asc' },
           include: {
             place_items: {
+              omit: { notes: true },
               orderBy: { order_index: 'asc' },
             },
           },
@@ -207,11 +208,6 @@ export class ExploreService {
       throw new NotFoundException('Không tìm thấy chuyến đi');
     }
 
-    const unassignedPlaces = await this.prisma.placeItem.findMany({
-      where: { trip_id: tripId, trip_day_id: null },
-      orderBy: { order_index: 'asc' },
-    });
-
     const nonOwnerMembers = trip.members.filter((m) => m.user_id !== trip.owner_id).length;
 
     return {
@@ -227,7 +223,7 @@ export class ExploreService {
       owner_id: trip.owner_id,
       owner: trip.owner,
       days: trip.days,
-      unassigned_places: unassignedPlaces,
+      unassigned_places: [],
       members_count: 1 + nonOwnerMembers,
       likes_count: trip._count.likes,
       bookmarks_count: trip._count.bookmarks,
@@ -405,9 +401,13 @@ export class ExploreService {
         dayIdMap.set(day.id, createdDay.id);
       }
 
-      if (sourceTrip.place_items.length > 0) {
+      const isOwner = sourceTrip.owner_id === userId;
+      const places = isOwner
+        ? sourceTrip.place_items
+        : sourceTrip.place_items.filter(place => place.trip_day_id !== null);
+      if (places.length > 0) {
         await tx.placeItem.createMany({
-          data: sourceTrip.place_items.map((place) => ({
+          data: places.map((place) => ({
             trip_id: clonedTrip.id,
             trip_day_id: place.trip_day_id ? (dayIdMap.get(place.trip_day_id) ?? null) : null,
             place_name: place.place_name,
@@ -418,7 +418,7 @@ export class ExploreService {
             category: place.category,
             start_time: place.start_time,
             duration_minutes: place.duration_minutes,
-            notes: place.notes,
+            notes: isOwner ? place.notes : null,
             order_index: place.order_index,
           })),
         });

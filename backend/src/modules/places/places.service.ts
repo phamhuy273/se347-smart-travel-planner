@@ -386,6 +386,7 @@ export class PlacesService {
             data: { order_index: (i + 1) * 1000.0 },
           });
         }
+        return tx.placeItem.findUniqueOrThrow({ where: { id } });
       }
 
       return result;

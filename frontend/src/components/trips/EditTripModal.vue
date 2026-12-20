@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { imageInputHint, imageInputTypes, isSupportedImage } from '@/utils/image-input';
 import { ref, computed, watch } from 'vue';
 import { X, Loader2, Save, Globe, Lock, Link2, Upload, Trash2 } from 'lucide-vue-next';
 import { updateTrip, uploadImage } from '@/services/trip.service';
@@ -22,7 +23,7 @@ const destination = ref(props.trip.destination || props.trip.location || '');
 const description = ref(props.trip.description || '');
 const startDate = ref(toInputDate(props.trip.start_date));
 const endDate = ref(toInputDate(props.trip.end_date));
-const initialEndDate = toInputDate(props.trip.end_date);
+const originalDuration = Date.parse(endDate.value) - Date.parse(startDate.value);
 const coverImageUrl = ref(props.trip.cover_image_url || '');
 const isUploadingCover = ref(false);
 const coverInputRef = ref<HTMLInputElement | null>(null);
@@ -31,14 +32,14 @@ const submitting = ref(false);
 const errorMsg = ref('');
 
 const isShortenedRange = computed(() =>
-  Boolean(initialEndDate && endDate.value && endDate.value < initialEndDate),
+  Date.parse(endDate.value) - Date.parse(startDate.value) < originalDuration,
 );
 
 const onCoverFileChange = async (event: Event) => {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    errorMsg.value = 'Ảnh bìa phải nhỏ hơn 10MB.';
+  if (!isSupportedImage(file)) {
+    errorMsg.value = imageInputHint;
     return;
   }
   isUploadingCover.value = true;
@@ -168,7 +169,7 @@ const handleSubmit = async () => {
                   <input
                     ref="coverInputRef"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    :accept="imageInputTypes"
                     class="hidden"
                     :disabled="isUploadingCover"
                     @change="onCoverFileChange"

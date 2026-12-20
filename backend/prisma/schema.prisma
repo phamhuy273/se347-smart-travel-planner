@@ -55,6 +55,7 @@ model User {
   is_verified             Boolean   @default(false)
   verify_token            String?   @db.VarChar(255)
   verify_token_expires_at DateTime? @db.Timestamptz
+  verify_attempts         Int       @default(0)
   google_id               String?   @unique @db.VarChar(255)
   created_at              DateTime  @default(now()) @db.Timestamptz
   updated_at              DateTime  @updatedAt @db.Timestamptz

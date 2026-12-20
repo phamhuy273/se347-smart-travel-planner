@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { imageInputHint, imageInputTypes, isSupportedImage } from '@/utils/image-input';
 import { ref, reactive, onMounted } from 'vue';
 import { User, Mail, Phone, Camera, Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, Save } from 'lucide-vue-next';
 import apiClient from '@/services/api.client';
@@ -52,8 +53,8 @@ onMounted(async () => {
 const onAvatarSelected = async (event: Event) => {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    profileError.value = 'Ảnh đại diện phải nhỏ hơn 10MB.';
+  if (!isSupportedImage(file)) {
+    profileError.value = imageInputHint;
     return;
   }
 
@@ -179,7 +180,7 @@ const handleChangePassword = async () => {
           <input
             ref="avatarInputRef"
             type="file"
-            accept="image/*"
+            :accept="imageInputTypes"
             class="hidden"
             @change="onAvatarSelected"
           />

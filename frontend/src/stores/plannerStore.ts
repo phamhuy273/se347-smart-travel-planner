@@ -332,7 +332,7 @@ export const usePlannerStore = defineStore('planner', () => {
       return prevIndex + 1000;
     }
     if (nextIndex !== undefined) {
-      return nextIndex / 2;
+      return nextIndex > 1000 ? nextIndex - 1000 : nextIndex / 2;
     }
     return 1000;
   };
@@ -380,86 +380,85 @@ export const usePlannerStore = defineStore('planner', () => {
     }
   };
 
+  // Serialize writes for each trip. A new stop may be moved or deleted before POST returns.
+  const queues = new Map<string, Promise<void>>();
+  const savedIds = new Map<string, string>();
+  const needsReload = new Set<string>();
+  let nextLocalId = 0;
+
+  const persistedId = (id: string) => {
+    if (!id.startsWith('place-')) return id;
+    const saved = savedIds.get(id);
+    if (!saved) throw new Error('Địa điểm chưa được lưu. Vui lòng tải lại lịch trình.');
+    return saved;
+  };
+
+  const saveChange = (task: (id: string) => Promise<void>) => {
+    const id = tripId.value;
+    if (!id || id === 'demo-trip-1') return Promise.resolve();
+    markLocalMutation();
+    const previous = queues.get(id) ?? Promise.resolve();
+    const pending: Promise<void> = previous.then(async () => {
+      try {
+        await task(id);
+      } catch (err) {
+        needsReload.add(id);
+        if (tripId.value === id) {
+          lastError.value = extractErrorMessage(err, 'Không thể lưu thay đổi. Vui lòng kiểm tra kết nối.');
+        }
+      }
+      if (queues.get(id) !== pending) return;
+      if (needsReload.has(id) && tripId.value === id) {
+        try {
+          const fresh = await placeService.getTripItinerary(id);
+          if (queues.get(id) !== pending) return;
+          if (tripId.value === id && fresh?.trip) {
+            const message = lastError.value;
+            initTrip({ ...fresh.trip, my_role: myRole.value }, fresh);
+            lastError.value = message;
+            needsReload.delete(id);
+          }
+        } catch {
+          if (tripId.value === id) lastError.value = 'Chưa thể đồng bộ. Vui lòng tải lại lịch trình khi có mạng.';
+        }
+      }
+      if (queues.get(id) === pending) queues.delete(id);
+      if (!queues.size) savedIds.clear();
+    });
+    queues.set(id, pending);
+    return pending;
+  };
+
   const addPlaceToDay = async (placeData: Omit<PlaceItem, 'id' | 'tripId' | 'orderIndex'>, dayId: string | null) => {
     if (isReadOnly.value) return;
     lastError.value = '';
 
-    const prevDaysSnapshot = JSON.stringify(days.value);
-    const prevUnassignedSnapshot = JSON.stringify(unassignedPlaces.value);
-    const newId = `place-${Date.now()}`;
-
-    if (dayId === null) {
-      const prevOrder = unassignedPlaces.value.length > 0
-        ? unassignedPlaces.value[unassignedPlaces.value.length - 1].orderIndex
-        : 0;
-
-      const newPlace: PlaceItem = {
-        ...placeData,
-        id: newId,
-        tripId: tripId.value,
-        tripDayId: null,
-        orderIndex: prevOrder + 1000,
-      };
-
-      unassignedPlaces.value.push(newPlace);
-    } else {
-      const targetDay = days.value.find((d) => d.id === dayId);
-      if (targetDay) {
-        const prevOrder = targetDay.places.length > 0
-          ? targetDay.places[targetDay.places.length - 1].orderIndex
-          : 0;
-
-        const newPlace: PlaceItem = {
-          ...placeData,
-          id: newId,
-          tripId: tripId.value,
-          tripDayId: dayId,
-          orderIndex: prevOrder + 1000,
-        };
-
-        targetDay.places.push(newPlace);
-      }
-    }
-
-    // Call API in background with rollback on error
-    if (tripId.value && tripId.value !== 'demo-trip-1') {
-      try {
-        markLocalMutation();
-        const created = await placeService.addPlace(tripId.value, {
-          ...placeData,
-          tripDayId: dayId,
-        });
-        if (created?.id) {
-          if (dayId === null) {
-            const item = unassignedPlaces.value.find((p) => p.id === newId);
-            if (item) {
-              item.id = created.id;
-              item.orderIndex = Number((created as any).order_index ?? item.orderIndex);
-            }
-          } else {
-            const targetDay = days.value.find((d) => d.id === dayId);
-            const item = targetDay?.places.find((p) => p.id === newId);
-            if (item) {
-              item.id = created.id;
-              item.orderIndex = Number((created as any).order_index ?? item.orderIndex);
-            }
-          }
-        }
-      } catch (err) {
-        days.value = JSON.parse(prevDaysSnapshot);
-        unassignedPlaces.value = JSON.parse(prevUnassignedSnapshot);
-        lastError.value = extractErrorMessage(err, 'Không thể lưu địa điểm mới xuống máy chủ. Đã hoàn tác.');
-      }
-    }
+    const list = dayId === null ? unassignedPlaces.value : days.value.find(day => day.id === dayId)?.places;
+    if (!list) return;
+    const newId = `place-${++nextLocalId}`;
+    list.push({
+      ...placeData,
+      id: newId,
+      tripId: tripId.value,
+      tripDayId: dayId,
+      orderIndex: (list[list.length - 1]?.orderIndex ?? 0) + 1000,
+    });
+    const item = list[list.length - 1];
+    await saveChange(async id => {
+      const created = await placeService.addPlace(id, { ...placeData, tripDayId: dayId });
+      if (!created?.id) throw new Error('Không nhận được mã địa điểm.');
+      savedIds.set(newId, created.id);
+      item.id = created.id;
+      if (tripId.value !== id) return;
+      if (activePlaceId.value === newId) activePlaceId.value = created.id;
+      const order = Number((created as any).order_index ?? item.orderIndex);
+      if (item.tripDayId === dayId && item.orderIndex !== order) needsReload.add(id);
+    });
   };
 
   const removePlace = async (id: string) => {
     if (isReadOnly.value) return;
     lastError.value = '';
-
-    const prevDaysSnapshot = JSON.stringify(days.value);
-    const prevUnassignedSnapshot = JSON.stringify(unassignedPlaces.value);
-    const prevActive = activePlaceId.value;
 
     days.value.forEach((day) => {
       day.places = day.places.filter((p) => p.id !== id);
@@ -469,25 +468,14 @@ export const usePlannerStore = defineStore('planner', () => {
       activePlaceId.value = null;
     }
 
-    if (tripId.value && tripId.value !== 'demo-trip-1' && !id.startsWith('place-')) {
-      try {
-        markLocalMutation();
-        await placeService.deletePlace(id);
-      } catch (err) {
-        days.value = JSON.parse(prevDaysSnapshot);
-        unassignedPlaces.value = JSON.parse(prevUnassignedSnapshot);
-        activePlaceId.value = prevActive;
-        lastError.value = extractErrorMessage(err, 'Không thể xóa địa điểm. Đã hoàn tác thay đổi.');
-      }
-    }
+    await saveChange(async () => {
+      await placeService.deletePlace(persistedId(id));
+    });
   };
 
   const updatePlace = async (placeId: string, updates: Partial<PlaceItem>) => {
     if (isReadOnly.value) return;
     lastError.value = '';
-
-    const prevDaysSnapshot = JSON.stringify(days.value);
-    const prevUnassignedSnapshot = JSON.stringify(unassignedPlaces.value);
 
     for (const day of days.value) {
       const item = day.places.find((p) => p.id === placeId);
@@ -501,16 +489,9 @@ export const usePlannerStore = defineStore('planner', () => {
       Object.assign(unassignedItem, updates);
     }
 
-    if (tripId.value && tripId.value !== 'demo-trip-1' && !placeId.startsWith('place-')) {
-      try {
-        markLocalMutation();
-        await placeService.updatePlace(placeId, updates);
-      } catch (err) {
-        days.value = JSON.parse(prevDaysSnapshot);
-        unassignedPlaces.value = JSON.parse(prevUnassignedSnapshot);
-        lastError.value = extractErrorMessage(err, 'Không thể cập nhật địa điểm. Đã hoàn tác thay đổi.');
-      }
-    }
+    await saveChange(async () => {
+      await placeService.updatePlace(persistedId(placeId), updates);
+    });
   };
 
   // Reorder single item with O(1) Fractional Indexing
@@ -531,27 +512,14 @@ export const usePlannerStore = defineStore('planner', () => {
     item.orderIndex = newOrderIndex;
     item.tripDayId = targetDayId;
 
-    // 2. Call backend in background, rollback by resyncing itinerary on error
-    if (tripId.value && tripId.value !== 'demo-trip-1' && !item.id.startsWith('place-')) {
-      try {
-        markLocalMutation();
-        await placeService.reorderPlace(item.id, {
-          target_day_id: targetDayId,
-          prev_order_index: prevOrder,
-          next_order_index: nextOrder,
-        });
-      } catch (err) {
-        lastError.value = extractErrorMessage(err, 'Không thể lưu thứ tự mới. Đang đồng bộ lại dữ liệu...');
-        try {
-          const fresh = await placeService.getTripItinerary(tripId.value);
-          if (fresh?.trip) {
-            initTrip({ ...fresh.trip, my_role: myRole.value }, fresh);
-          }
-        } catch {
-          // keep lastError visible
-        }
-      }
-    }
+    await saveChange(async id => {
+      const saved = await placeService.reorderPlace(persistedId(item.id), {
+        target_day_id: targetDayId,
+        prev_order_index: prevOrder,
+        next_order_index: nextOrder,
+      });
+      if (Number(saved.order_index) !== newOrderIndex) needsReload.add(id);
+    });
   };
 
   // ─── Wanderlog Place Detail Flyout Drawer State ─────────────────────────────
@@ -607,6 +575,7 @@ export const usePlannerStore = defineStore('planner', () => {
     result.afterKm = Number((after / 1000).toFixed(2));
     result.savedKm = Number(((before - after) / 1000).toFixed(2));
 
+    if (queues.has(tripId.value)) throw new Error('Đang lưu lịch trình. Vui lòng thử lại sau khi lưu xong.');
     const prevPlacesSnapshot = JSON.stringify(day.places);
     day.places = result.orderedPlaces.map((p, idx) => ({
       ...p,

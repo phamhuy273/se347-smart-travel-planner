@@ -31,8 +31,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = (exceptionResponse as any).message || message;
     } else if (typeof exceptionResponse === 'string') {
       message = exceptionResponse;
-    } else if (exception instanceof Error) {
-      message = exception.message;
     }
 
     // Accept URLs carry a credential. Drop the token, query and exception details.
