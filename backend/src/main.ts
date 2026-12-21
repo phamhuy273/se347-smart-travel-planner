@@ -40,7 +40,7 @@ async function bootstrap() {
 
   // 5. Swagger Interactive UI Documentation (Xem & Test API trực quan trên web)
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('TripPlanner (Wanderflow) API - Module 3')
+    .setTitle('TripPlanner API - Module 3')
     .setDescription('Đăng nhập bằng tài khoản thử nghiệm và dùng JWT đã cấp trong mục Authorize.')
     .setVersion('1.0')
     .addBearerAuth(
@@ -62,7 +62,7 @@ async function bootstrap() {
   await app.listen(port);
 
   logger.log(`=======================================================`);
-  logger.log(`🚀 Wanderflow Backend API: http://localhost:${port}/${prefix}`);
+  logger.log(`🚀 TripPlanner Backend API: http://localhost:${port}/${prefix}`);
   logger.log(`📖 Swagger UI (Giao diện API): http://localhost:${port}/api/docs`);
   logger.log(`🌐 CORS enabled for Frontend URL: ${frontendUrl}`);
   logger.log(`=======================================================`);

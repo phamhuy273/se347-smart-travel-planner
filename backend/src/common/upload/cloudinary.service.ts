@@ -22,7 +22,7 @@ export class CloudinaryService {
     }
   }
 
-  async uploadFile(file: FileToUpload, folder = 'wanderflow'): Promise<string> {
+  async uploadFile(file: FileToUpload, folder = 'tripplanner'): Promise<string> {
     return new Promise((resolve, reject) => {
       cloudinary.uploader
         .upload_stream({ folder, resource_type: 'image' }, (error, result) => {

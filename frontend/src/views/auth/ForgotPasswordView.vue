@@ -317,9 +317,6 @@ const handleResetPassword = async () => {
             </div>
           </div>
 
-          <div class="text-xs text-slate-400 text-center w-full z-10">
-            Hỗ trợ 24/7: <span class="text-teal-600 font-semibold">support@wanderflow.vn</span>
-          </div>
         </div>
 
         <!-- Cột Phải: Form 3 Bước Tuần Tự -->

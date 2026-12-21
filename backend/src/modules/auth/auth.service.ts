@@ -186,7 +186,7 @@ export class AuthService {
     });
 
     return {
-      message: 'Kích hoạt tài khoản thành công! Chào mừng bạn gia nhập WanderFlow.',
+      message: 'Kích hoạt tài khoản thành công! Chào mừng bạn gia nhập TripPlanner.',
       user: this.toPublicUser(updatedUser),
     };
   }

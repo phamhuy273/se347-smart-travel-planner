@@ -35,7 +35,7 @@ export class MailService {
       return false;
     }
 
-    const from = process.env.SMTP_FROM || `WanderFlow <${process.env.SMTP_USER}>`;
+    const from = process.env.SMTP_FROM || `TripPlanner <${process.env.SMTP_USER}>`;
 
     // Tách 6 chữ số OTP để hiển thị theo từng ô vé du lịch (Boarding Pass aesthetic)
     const digits = otp.split('');
@@ -52,7 +52,7 @@ export class MailService {
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Mã xác thực WanderFlow</title>
+        <title>Mã xác thực TripPlanner</title>
       </head>
       <body style="margin: 0; padding: 30px 10px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
         <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0;">
@@ -74,7 +74,7 @@ export class MailService {
                 Trip<span style="color: #0284c7;">Planner</span>
               </h1>
               <p style="margin: 6px 0 0 0; color: #64748b; font-size: 13px; font-weight: 500;">
-                WanderFlow — Khám phá trọn vẹn từng chuyến đi
+                TripPlanner — Khám phá trọn vẹn từng chuyến đi
               </p>
             </td>
           </tr>
@@ -96,7 +96,7 @@ export class MailService {
                 </h2>
                 <p style="margin: 0 0 20px 0; font-size: 13px; color: #475569; line-height: 1.5;">
                   Xin chào <strong>${recipientName}</strong>,<br>
-                  Bạn vừa yêu cầu cấp lại mật khẩu cho tài khoản WanderFlow. Sử dụng mã OTP 6 số bên dưới để tiếp tục:
+                  Bạn vừa yêu cầu cấp lại mật khẩu cho tài khoản TripPlanner. Sử dụng mã OTP 6 số bên dưới để tiếp tục:
                 </p>
 
                 <!-- 6-Digit OTP Boxes -->
@@ -114,7 +114,7 @@ export class MailService {
               <!-- Security Notice -->
               <div style="margin-top: 24px; padding: 16px; background: #f8fafc; border-radius: 14px; border: 1px solid #f1f5f9;">
                 <p style="margin: 0; font-size: 12px; color: #64748b; line-height: 1.6;">
-                  🔒 <strong>Lưu ý bảo mật:</strong> Tuyệt đối không chia sẻ mã này cho bất kỳ ai. Nhân viên WanderFlow sẽ không bao giờ yêu cầu mã OTP của bạn. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua thư này để bảo vệ tài khoản.
+                  🔒 <strong>Lưu ý bảo mật:</strong> Tuyệt đối không chia sẻ mã này cho bất kỳ ai. Nhân viên TripPlanner sẽ không bao giờ yêu cầu mã OTP của bạn. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua thư này để bảo vệ tài khoản.
                 </p>
               </div>
             </td>
@@ -124,11 +124,10 @@ export class MailService {
           <tr>
             <td style="padding: 24px 32px; background-color: #0f172a; text-align: center; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;">
               <p style="margin: 0 0 6px 0; color: #f8fafc; font-size: 13px; font-weight: 800;">
-                TripPlanner — WanderFlow
+                TripPlanner
               </p>
               <p style="margin: 0; color: #94a3b8; font-size: 11px;">
-                Đồ án SE347 • Trường Đại học Công nghệ Thông tin (UIT - ĐHQG TP.HCM)<br>
-                Hỗ trợ kỹ thuật: <a href="mailto:support@wanderflow.vn" style="color: #38bdf8; text-decoration: none;">support@wanderflow.vn</a>
+                Đồ án SE347 • Trường Đại học Công nghệ Thông tin (UIT - ĐHQG TP.HCM)
               </p>
             </td>
           </tr>
@@ -138,13 +137,13 @@ export class MailService {
       </html>
     `;
 
-    const text = `Xin chào ${recipientName},\n\nMã xác thực đặt lại mật khẩu WanderFlow của bạn là: ${otp}\nMã này có hiệu lực trong 15 phút.\nNếu bạn không yêu cầu mã này, vui lòng bỏ qua email.\n\nTrân trọng,\nĐội ngũ TripPlanner (WanderFlow)`;
+    const text = `Xin chào ${recipientName},\n\nMã xác thực đặt lại mật khẩu TripPlanner của bạn là: ${otp}\nMã này có hiệu lực trong 15 phút.\nNếu bạn không yêu cầu mã này, vui lòng bỏ qua email.\n\nTrân trọng,\nĐội ngũ TripPlanner`;
 
     try {
       const info = await this.transporter.sendMail({
         from,
         to: toEmail,
-        subject: `[WanderFlow] ${otp} là mã xác thực đặt lại mật khẩu của bạn`,
+        subject: `[TripPlanner] ${otp} là mã xác thực đặt lại mật khẩu của bạn`,
         text,
         html,
       });
@@ -168,7 +167,7 @@ export class MailService {
 
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const verifyUrl = `${frontendUrl}/verify-email?token=${verifyToken}&email=${encodeURIComponent(toEmail)}`;
-    const from = process.env.SMTP_FROM || `WanderFlow <${process.env.SMTP_USER}>`;
+    const from = process.env.SMTP_FROM || `TripPlanner <${process.env.SMTP_USER}>`;
 
     const html = `
       <!DOCTYPE html>
@@ -176,7 +175,7 @@ export class MailService {
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Xác nhận tài khoản WanderFlow</title>
+        <title>Xác nhận tài khoản TripPlanner</title>
       </head>
       <body style="margin: 0; padding: 30px 10px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
         <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0;">
@@ -198,7 +197,7 @@ export class MailService {
                 Trip<span style="color: #0284c7;">Planner</span>
               </h1>
               <p style="margin: 6px 0 0 0; color: #64748b; font-size: 13px; font-weight: 500;">
-                WanderFlow — Khám phá trọn vẹn từng chuyến đi
+                TripPlanner — Khám phá trọn vẹn từng chuyến đi
               </p>
             </td>
           </tr>
@@ -216,11 +215,11 @@ export class MailService {
                 </div>
 
                 <h2 style="margin: 0 0 8px 0; font-size: 20px; font-weight: 800; color: #0f172a;">
-                  Chào mừng bạn đến với WanderFlow!
+                  Chào mừng bạn đến với TripPlanner!
                 </h2>
                 <p style="margin: 0 0 24px 0; font-size: 14px; color: #475569; line-height: 1.6;">
                   Xin chào <strong>${recipientName}</strong>,<br>
-                  Cảm ơn bạn đã đăng ký tài khoản tại WanderFlow. Để kích hoạt tài khoản và bắt đầu lên kế hoạch cho các chuyến đi mơ ước, vui lòng bấm vào nút xác nhận bên dưới:
+                  Cảm ơn bạn đã đăng ký tài khoản tại TripPlanner. Để kích hoạt tài khoản và bắt đầu lên kế hoạch cho các chuyến đi mơ ước, vui lòng bấm vào nút xác nhận bên dưới:
                 </p>
 
                 <!-- Big Primary Action Button -->
@@ -245,7 +244,7 @@ export class MailService {
               <!-- Security Notice -->
               <div style="margin-top: 24px; padding: 16px; background: #f8fafc; border-radius: 14px; border: 1px solid #f1f5f9;">
                 <p style="margin: 0; font-size: 12px; color: #64748b; line-height: 1.6;">
-                  🔒 <strong>Lưu ý bảo mật:</strong> Nếu bạn không thực hiện đăng ký tài khoản tại WanderFlow, vui lòng bỏ qua email này. Không ai có thể kích hoạt tài khoản nếu không có quyền truy cập vào email của bạn.
+                  🔒 <strong>Lưu ý bảo mật:</strong> Nếu bạn không thực hiện đăng ký tài khoản tại TripPlanner, vui lòng bỏ qua email này. Không ai có thể kích hoạt tài khoản nếu không có quyền truy cập vào email của bạn.
                 </p>
               </div>
             </td>
@@ -255,11 +254,10 @@ export class MailService {
           <tr>
             <td style="padding: 24px 32px; background-color: #0f172a; text-align: center; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;">
               <p style="margin: 0 0 6px 0; color: #f8fafc; font-size: 13px; font-weight: 800;">
-                TripPlanner — WanderFlow
+                TripPlanner
               </p>
               <p style="margin: 0; color: #94a3b8; font-size: 11px;">
-                Đồ án SE347 • Trường Đại học Công nghệ Thông tin (UIT - ĐHQG TP.HCM)<br>
-                Hỗ trợ kỹ thuật: <a href="mailto:support@wanderflow.vn" style="color: #38bdf8; text-decoration: none;">support@wanderflow.vn</a>
+                Đồ án SE347 • Trường Đại học Công nghệ Thông tin (UIT - ĐHQG TP.HCM)
               </p>
             </td>
           </tr>
@@ -272,12 +270,12 @@ export class MailService {
     try {
       if (process.env.NODE_ENV === 'development') this.logger.log(`Link xác nhận cho ${toEmail}: ${verifyUrl}`);
 
-      const text = `Xin chào ${recipientName},\n\nCảm ơn bạn đã đăng ký tài khoản tại TripPlanner (WanderFlow).\nVui lòng mở liên kết sau để kích hoạt tài khoản của bạn:\n${verifyUrl}\n\nLiên kết này có hiệu lực trong 24 giờ.\n\nTrân trọng,\nĐội ngũ TripPlanner (WanderFlow)`;
+      const text = `Xin chào ${recipientName},\n\nCảm ơn bạn đã đăng ký tài khoản tại TripPlanner.\nVui lòng mở liên kết sau để kích hoạt tài khoản của bạn:\n${verifyUrl}\n\nLiên kết này có hiệu lực trong 24 giờ.\n\nTrân trọng,\nĐội ngũ TripPlanner`;
 
       const info = await this.transporter.sendMail({
         from,
         to: toEmail,
-        subject: `[WanderFlow] Xác nhận kích hoạt tài khoản của bạn`,
+        subject: `[TripPlanner] Xác nhận kích hoạt tài khoản của bạn`,
         text,
         html,
       });

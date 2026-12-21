@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "0.0.1",
-  "description": "SE347 - TripPlanner / Wanderflow API Server",
+  "description": "SE347 - TripPlanner API Server",
   "author": "Tech Lead",
   "private": true,
   "license": "UNLICENSED",

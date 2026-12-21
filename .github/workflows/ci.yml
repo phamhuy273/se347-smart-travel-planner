@@ -1,4 +1,4 @@
-name: Wanderflow Monorepo CI
+name: TripPlanner Monorepo CI
 
 on:
   push:

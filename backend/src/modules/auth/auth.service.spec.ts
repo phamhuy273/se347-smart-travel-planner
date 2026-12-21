@@ -252,7 +252,7 @@ describe('AuthService', () => {
   describe('Google Login', () => {
     const credential = 'header.payload.signature';
     const claims = {
-      aud: 'wanderflow-test-client',
+      aud: 'tripplanner-test-client',
       iss: 'https://accounts.google.com',
       sub: 'google-verified-subject',
       email: 'verified@example.com',

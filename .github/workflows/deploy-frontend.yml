@@ -3,7 +3,7 @@ name: Deploy frontend to Cloudflare Pages
 # Chạy sau khi CI của main đạt, hoặc bấm tay trong tab Actions.
 on:
   workflow_run:
-    workflows: ["Wanderflow Monorepo CI"]
+    workflows: ["TripPlanner Monorepo CI"]
     types: [completed]
     branches: [main]
   workflow_dispatch:

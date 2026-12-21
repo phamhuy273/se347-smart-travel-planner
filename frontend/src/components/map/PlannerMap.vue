@@ -75,7 +75,7 @@ const FREE_MAP_STYLE: any = {
 
 // Token state & Live preview input
 const envToken = import.meta.env.VITE_MAPBOX_TOKEN || '';
-const isDummyToken = !envToken || envToken.includes('wanderflow_dev_token') || envToken.includes('dev-user');
+const isDummyToken = !envToken || envToken.endsWith('_dev_token') || envToken.includes('dev-user');
 const currentToken = ref(isDummyToken ? '' : envToken);
 const showTokenModal = ref(false);
 const isUsingCustomMapbox = ref(false);
