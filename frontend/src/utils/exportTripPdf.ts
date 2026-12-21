@@ -139,6 +139,7 @@ export function exportTripToPdf(payload: PdfExportPayload) {
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=tripplanner-1" />
 <title>${escapeHtml(payload.title)} · TripPlanner</title>
 <style>
   @page { size:A4; margin:13mm 14mm 15mm }
@@ -151,7 +152,8 @@ export function exportTripToPdf(payload: PdfExportPayload) {
   }
   header,.day-header,footer { display:flex; align-items:center; justify-content:space-between; gap:12px }
   header { margin-bottom:14px; color:#456174; font-size:9pt }
-  header b { font-size:16pt; letter-spacing:-.7px; color:#11233d }
+  header img { width:30px; height:30px; vertical-align:middle; margin-right:3px }
+  header b { white-space:nowrap; font-size:16pt; letter-spacing:-.7px; color:#11233d }
   header b span { color:#007fb5 }
   .hero { display:flex; background:#edf7f5; border-radius:14px; overflow:hidden; break-inside:avoid }
   .summary { flex:1; padding:20px; min-width:0; align-self:center }
@@ -181,7 +183,7 @@ export function exportTripToPdf(payload: PdfExportPayload) {
 </style>
 </head>
 <body>
-  <header><b>Trip<span>Planner</span></b><span>${escapeHtml(dateRangeText)}</span></header>
+  <header><b><img src="/favicon.svg" alt="">Trip<span>Planner</span></b><span>${escapeHtml(dateRangeText)}</span></header>
   <div class="hero">
     <div class="summary">
       <div class="eyebrow">${escapeHtml(payload.destination)}</div>
@@ -206,15 +208,14 @@ export function exportTripToPdf(payload: PdfExportPayload) {
   printWindow.document.open();
   printWindow.document.write(html);
   printWindow.document.close();
-  const image = printWindow.document.querySelector('img');
+  const images = Array.from(printWindow.document.images);
   const print = () => {
     if (printWindow.closed) return;
-    if (image && !image.naturalWidth) image.remove();
+    images.forEach(image => { if (!image.naturalWidth) image.remove(); });
     printWindow.print();
   };
-  if (!image) print();
-  else void Promise.race([
-    image.decode().catch(() => undefined),
+  void Promise.race([
+    Promise.all(images.map(image => image.decode().catch(() => undefined))),
     new Promise(resolve => setTimeout(resolve, 6000)),
   ]).then(print);
 }

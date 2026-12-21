@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="frontend/public/favicon.svg" alt="" width="72" height="72">
+
 # TripPlanner
 
 ![Vue 3 · Vite 6](https://img.shields.io/badge/Vue%203-Vite%206-087f69?style=flat-square)
