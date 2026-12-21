@@ -56,6 +56,9 @@ $origin = Wait-Until 'tunnel' {
   if ($log -match 'Registered tunnel connection' -and $log -match 'https://[a-z0-9-]+\.trycloudflare\.com') { $Matches[0] }
 }
 
+# GitHub Actions deploys main; warn before overwriting it with other local code.
+git fetch -q origin main
+if ((git rev-parse HEAD) -ne (git rev-parse origin/main)) { Write-Warning 'Local code differs from origin/main; this deploy replaces the site until the next push to main.' }
 Push-Location frontend
 npm ci --no-audit --no-fund; Assert-Ok 'frontend install'
 npm run build; Assert-Ok 'frontend build'
