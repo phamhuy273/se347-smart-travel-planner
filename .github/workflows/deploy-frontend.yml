@@ -17,26 +17,28 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ./frontend
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: 962f1fad4c32c599eb2862bf5b445142
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
       - name: Require Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Thiếu secret CLOUDFLARE_API_TOKEN (quyền Cloudflare Pages: Edit)."
             exit 1
           fi
-
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SHA }}
 
       - uses: actions/setup-node@v4
         with:
@@ -53,4 +55,6 @@ jobs:
           VITE_API_BASE_URL: /api/v1
 
       - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4 pages deploy dist --project-name tripplanner-se347 --branch main --commit-hash "$SHA" --commit-dirty=true
